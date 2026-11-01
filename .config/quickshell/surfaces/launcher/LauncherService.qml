@@ -195,7 +195,7 @@ Singleton {
             if (isPrimary)
                 GlobalStates.showLauncher = false;
             let general = HyprlandService.getGeneralJson();
-            general.big_gaps_out = !general._big_gaps_out;
+            general.big_gaps_out = !general.big_gaps_out;
             HyprlandService.setGeneralJson(general);
             GlobalIpc.popup.showInfo(`Big outer gaps ${general.big_gaps_out ? "Enabled" : "Disabled"}`, "", 1500);
             return;

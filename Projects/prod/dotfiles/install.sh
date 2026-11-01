@@ -11,6 +11,26 @@ fi
 TARGET_HOME=${HOME:?}
 STAMP=$(date +%Y%m%d-%H%M%S)
 BACKUP_DIR="$REPO_DIR/backups/$STAMP"
+SOURCE_HOME="/home/bnsplit"
+
+TEMPLATE_FILES=(
+    ".config/quickshell/greeter/greeter.sh"
+    ".config/quickshell/greeter/hyprland.lua"
+)
+
+SCRIPTS=(
+    "bnpkgi"
+    "bnpkgr"
+    "launch-geoclue"
+    "qs-nothp"
+    "recolor-adwaita"
+    "select-wallpaper"
+    "tmux-main"
+    "todoist"
+    "upscale-wallpaper"
+    "wallwatch"
+    "xdg-desktop-portal-wallpaper-hypr"
+)
 
 SOURCE_PATHS=(
     ".config/quickshell"
@@ -24,8 +44,21 @@ SOURCE_PATHS=(
     ".config/gtk-4.0"
     ".themes/custom-adw"
     ".icons/bn-adwaita"
-    ".local/share/bnsplit/scripts"
 )
+
+for script in "${SCRIPTS[@]}"; do
+    SOURCE_PATHS+=(".local/share/bnsplit/scripts/$script")
+done
+
+SOURCE_ROOT="$REPO_DIR"
+if command -v git >/dev/null 2>&1; then
+    if git_root=$(git -C "$REPO_DIR" rev-parse --show-toplevel 2>/dev/null); then
+        SOURCE_ROOT="$git_root"
+    fi
+fi
+if [[ ! -d "$SOURCE_ROOT/.config" && -d "$TARGET_HOME/.config" ]]; then
+    SOURCE_ROOT="$TARGET_HOME"
+fi
 
 say() {
     printf '%s\n' "$*"
@@ -57,6 +90,10 @@ install_file() {
     local rel=$2
     local dest="$TARGET_HOME/$rel"
 
+    if [[ "$src" -ef "$dest" ]]; then
+        return 0
+    fi
+
     backup_file "$rel"
     mkdir -p "$(dirname "$dest")"
     cp -a "$src" "$dest"
@@ -74,11 +111,11 @@ install_bin() {
 }
 
 for rel in "${SOURCE_PATHS[@]}"; do
-    src="$REPO_DIR/$rel"
+    src="$SOURCE_ROOT/$rel"
     [[ -e "$src" ]] || continue
 
     while IFS= read -r -d '' file; do
-        sub=${file#"$REPO_DIR/"}
+        sub=${file#"$SOURCE_ROOT/"}
         install_file "$file" "$sub"
     done < <(
         find "$src" \( -type f -o -type l \) \
@@ -109,10 +146,10 @@ install_bin bnchroma
 install_bin bnclip
 
 escaped_home=$(printf '%s' "$TARGET_HOME" | sed 's/[&|\\]/\\&/g')
-for rel in ".config/quickshell/greeter/greeter.sh" ".config/quickshell/greeter/hyprland.lua"; do
+for rel in "${TEMPLATE_FILES[@]}"; do
     dest="$TARGET_HOME/$rel"
     if [[ -f "$dest" ]]; then
-        sed -i "s|__USER_HOME__|$escaped_home|g" "$dest"
+        sed -i "s|$SOURCE_HOME|$escaped_home|g" "$dest"
     fi
 done
 
