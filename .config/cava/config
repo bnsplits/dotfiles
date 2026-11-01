@@ -240,14 +240,14 @@
 ; gradient_color_8 = '#cc3333'
 
 gradient = 1
-gradient_color_1 = '#573F3A'
-gradient_color_2 = '#6B4E48'
-gradient_color_3 = '#7F5C55'
-gradient_color_4 = '#936A62'
-gradient_color_5 = '#A27C74'
-gradient_color_6 = '#AF8E88'
-gradient_color_7 = '#BCA19C'
-gradient_color_8 = '#CAB4B0'
+gradient_color_1 = '#334F5E'
+gradient_color_2 = '#3F6174'
+gradient_color_3 = '#4B7389'
+gradient_color_4 = '#56859E'
+gradient_color_5 = '#6995AD'
+gradient_color_6 = '#7EA4B9'
+gradient_color_7 = '#94B4C5'
+gradient_color_8 = '#A9C3D0'
 
 
 [smoothing]
