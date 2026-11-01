@@ -1,0 +1,367 @@
+#!/bin/env bash
+clear
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+# Error handler function
+error_exit() {
+  echo -e "\n${RED}=== ERROR ===${NC}"
+  echo -e "${RED}Failed at: $1${NC}"
+  echo -e "${YELLOW}You may need to complete this step manually${NC}\n"
+  exit 1
+}
+
+# Configuration
+REPO_NAME="bn-arch-repo"
+BASE_DIR="$HOME/Projects/prod/$REPO_NAME"
+PKGBUILDS_DIR="$BASE_DIR/pkgbuilds"
+SOURCES_DIR="$BASE_DIR/sources"
+X86_64_DIR="$BASE_DIR/x86_64"
+GITHUB_DEPLOY_URL="https://github.com/BnSplits/bn-arch-repo/deployments/github-pages"
+PKGBUILD_TEMPLATE="$BASE_DIR/PKGBUILD.template"
+MAX_SIZE_MB=100
+
+echo -e "${BLUE}=== Bn Arch Package Creator ===${NC}\n"
+
+# Check if required tools are installed
+for cmd in fzf git nvim makepkg repo-add; do
+  command -v $cmd &>/dev/null || {
+    echo -e "${RED}Error: $cmd is not installed${NC}"
+    exit 1
+  }
+done
+
+# Create directories if they don't exist
+mkdir -p "$PKGBUILDS_DIR" "$SOURCES_DIR" "$X86_64_DIR" || error_exit "Creating directory structure"
+
+# Create PKGBUILD template if it doesn't exist
+if [ ! -f "$PKGBUILD_TEMPLATE" ]; then
+  cat >"$PKGBUILD_TEMPLATE" <<'EOF'
+# Maintainer: BnSplits <bnsp.x0@gmail.com>
+pkgname=package-git
+_pkgname=${pkgname%-git}
+pkgver=r123.abcdefg
+pkgrel=1
+pkgdesc="a Rust CLI tool that generates 16-step color gradients from a hex base using HLS"
+arch=('x86_64')
+url="https://github.com/BnSplits/${_pkgname}"
+license=('GPL')
+makedepends=('git' 'rustup')
+provides=("${_pkgname}")
+conflicts=("${_pkgname}")
+source=("git+https://github.com/BnSplits/${_pkgname}.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/${_pkgname}"
+  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "$srcdir/${_pkgname}"
+  cargo build --release
+}
+
+package() {
+  cd "$srcdir/${_pkgname}"
+  install -Dm755 "target/release/${_pkgname}" "$pkgdir/usr/bin/${_pkgname}"
+}
+EOF
+fi
+
+# Prompt user for action
+echo -e "${BLUE}What would you like to do?${NC}"
+echo -e "  ${GREEN}1)${NC} Modify / Update an official Arch package"
+echo -e "  ${GREEN}2)${NC} Create / Update a package from scratch"
+echo -e "  ${GREEN}3)${NC} Update built packages"
+echo -en "${BLUE}Choice [1/2/3]: ${NC}"
+read -r MODE_CHOICE
+
+# Common function to handle existing package directories
+handle_existing_package() {
+  local pkg_dir="$1"
+  local original_pkg="$2"
+  local from_scratch="$3"
+
+  if [ -d "$pkg_dir" ]; then
+    echo -e "${YELLOW}Package directory already exists!${NC}"
+    echo -e "${BLUE}Do you want to:${NC}"
+    echo -e "  ${GREEN}1)${NC} Update existing package (use current PKGBUILD)"
+
+    if [ "$from_scratch" != "true" ]; then
+      echo -e "  ${GREEN}2)${NC} Reclone from official repo (fetch fresh PKGBUILD)"
+      echo -e "  ${GREEN}3)${NC} Cancel"
+      echo -en "${BLUE}Choice [1/2/3]: ${NC}"
+    else
+      echo -e "  ${GREEN}2)${NC} Cancel"
+      echo -en "${BLUE}Choice [1/2]: ${NC}"
+    fi
+
+    read -r CHOICE
+    case $CHOICE in
+    1)
+      echo -e "${GREEN}Updating existing package...${NC}"
+      cd "$SOURCES_DIR" || error_exit "Changing directory to sources"
+
+      if [ ! -s "$pkg_dir/PKGBUILD" ]; then
+        echo -e "${RED}PKGBUILD not found or empty!${NC}"
+
+        if [ "$from_scratch" = "true" ]; then
+          echo -e "${YELLOW}Using custom PKGBUILD template...${NC}"
+          rm -rf "$pkg_dir"
+          mkdir -p "$pkg_dir" || error_exit "Creating package directory"
+          cp "$PKGBUILD_TEMPLATE" "$pkg_dir/PKGBUILD" || error_exit "Copying PKGBUILD template"
+        else
+          echo -e "${YELLOW}Recloning from official repository...${NC}"
+          rm -rf "$pkg_dir"
+          git clone "https://gitlab.archlinux.org/archlinux/packaging/packages/$original_pkg.git" "$pkg_dir" || error_exit "Cloning package repository"
+          rm -rf "$pkg_dir/.git"
+        fi
+      fi
+      cd "$pkg_dir" || error_exit "Changing directory to $pkg_dir"
+      ;;
+    2)
+      if [ "$from_scratch" = "true" ]; then
+        echo -e "${YELLOW}Cancelled.${NC}"
+        exit 0
+      fi
+      echo -e "${YELLOW}Recloning from official repository...${NC}"
+      cd "$SOURCES_DIR" || error_exit "Changing directory to sources"
+      rm -rf "$pkg_dir"
+      git clone "https://gitlab.archlinux.org/archlinux/packaging/packages/$original_pkg.git" "$pkg_dir" || error_exit "Cloning package repository"
+      rm -rf "$pkg_dir/.git"
+      cd "$pkg_dir" || error_exit "Changing directory to $pkg_dir"
+      ;;
+    3)
+      echo -e "${YELLOW}Cancelled.${NC}"
+      exit 0
+      ;;
+    *)
+      echo -e "${RED}Invalid choice. Exiting.${NC}"
+      exit 1
+      ;;
+    esac
+  else
+    mkdir -p "$pkg_dir" || error_exit "Creating package directory"
+    cd "$pkg_dir" || error_exit "Changing directory to $pkg_dir"
+
+    if [ "$from_scratch" = "true" ]; then
+      cp "$PKGBUILD_TEMPLATE" "$pkg_dir/PKGBUILD" || error_exit "Copying PKGBUILD template"
+    else
+      cd "$SOURCES_DIR" || error_exit "Changing directory to sources"
+      git clone "https://gitlab.archlinux.org/archlinux/packaging/packages/$original_pkg.git" "$pkg_dir" || error_exit "Cloning package repository"
+      rm -rf "$pkg_dir/.git"
+      cd "$pkg_dir" || error_exit "Changing directory to $pkg_dir"
+    fi
+  fi
+}
+
+# Common function to build and deploy package
+build_and_deploy_package() {
+  local pkg_name="$1"
+  local pkg_dir="$2"
+
+  # Open PKGBUILD in nvim for editing
+  echo -e "${GREEN}\nOpening PKGBUILD in nvim for editing...${NC}"
+  echo -e "${YELLOW}Make your changes, save and exit nvim to continue...${NC}"
+  sleep 3
+  nvim "$pkg_dir/PKGBUILD" || error_exit "Opening PKGBUILD in nvim"
+
+  # Update package checksums
+  echo -e "${YELLOW}\nUpdating package checksums...${NC}"
+  cd "$pkg_dir" || error_exit "Changing directory to $pkg_dir"
+  updpkgsums || error_exit "Updating package checksums"
+
+  # Replace package's PKGBUILD with a symlink to managed PKGBUILD
+  local managed_pkgbuild="$PKGBUILDS_DIR/${pkg_name}/PKGBUILD"
+  [ ! -d "$PKGBUILDS_DIR/${pkg_name}" ] && mkdir -p "$PKGBUILDS_DIR/${pkg_name}"
+  if [ -f "$pkg_dir/PKGBUILD" ] && [ ! -L "$pkg_dir/PKGBUILD" ]; then
+    echo -e "${YELLOW}\nMoving PKGBUILD to managed directory...${NC}"
+    mv "$pkg_dir/PKGBUILD" "$managed_pkgbuild" || error_exit "Moving PKGBUILD"
+  fi
+  if [ ! -L "$pkg_dir/PKGBUILD" ]; then
+    echo -e "${YELLOW}Creating symlink for PKGBUILD...${NC}"
+    ln -s "$managed_pkgbuild" "$pkg_dir/PKGBUILD" || error_exit "Creating PKGBUILD symlink"
+  fi
+
+  # Build the package
+  echo -e "${YELLOW}\nBuilding package with 'makepkg -scf'...${NC}"
+  makepkg -scf || error_exit "Building package with makepkg"
+
+  # Copy built package to x86_64 directory (skip if >= 100MB)
+  echo -e "${YELLOW}\nCopying package to repository...${NC}"
+  local pkg_file=$(find . -maxdepth 1 -name "*.pkg.tar.zst" -type f | sort -r | head -n1)
+  [ -z "$pkg_file" ] && error_exit "Finding built package file"
+
+  local pkg_size_mb=$(du -m "$pkg_file" | cut -f1)
+  if [ "$pkg_size_mb" -ge "$MAX_SIZE_MB" ]; then
+    echo -e "${YELLOW}Package size is ${pkg_size_mb}MB (>= ${MAX_SIZE_MB}MB), skipping copy to repository${NC}"
+  else
+    cp "$pkg_file" "$X86_64_DIR/" || error_exit "Copying package file to repository"
+    echo -e "${GREEN}Package copied: $pkg_file (${pkg_size_mb}MB)${NC}"
+  fi
+
+  # Update repository database
+  update_repo_database
+
+  # Git operations
+  perform_git_operations "$pkg_name"
+
+  # Final message
+  show_completion_message "$pkg_name"
+}
+
+# Common function to update repository database
+update_repo_database() {
+  echo -e "${YELLOW}\nUpdating repository database...${NC}"
+  cd "$X86_64_DIR" || error_exit "Changing directory to x86_64"
+  repo-add "$REPO_NAME.db.tar.gz" ./*.pkg.tar.zst || error_exit "Updating repository database"
+  mv "$REPO_NAME.files.tar.gz" "$REPO_NAME.files" || error_exit "Renaming .files archive"
+  mv "$REPO_NAME.db.tar.gz" "$REPO_NAME.db" || error_exit "Renaming .db archive"
+}
+
+# Common function to perform git operations
+perform_git_operations() {
+  local pkg_name="$1"
+
+  echo -e "${YELLOW}\nStaging changes for git...${NC}"
+  cd "$BASE_DIR" || error_exit "Changing directory to base directory"
+  git add . || error_exit "Staging changes"
+
+  echo -en "${BLUE}\nEnter your commit message: ${NC}"
+  read -r COMMIT_MSG
+  [ -z "$COMMIT_MSG" ] && COMMIT_MSG="Update: '$pkg_name'"
+
+  echo -e "${YELLOW}Committing changes...${NC}"
+  git commit -m "$COMMIT_MSG" || error_exit "Committing changes"
+
+  echo -e "${YELLOW}Pushing to remote repository...${NC}"
+  git push || error_exit "Pushing to remote repository"
+}
+
+# Common function to show completion message
+show_completion_message() {
+  local pkg_name="$1"
+
+  echo -e "\n${GREEN}=== Build and deployment initiated successfully! ===${NC}\n"
+  echo -e "${BLUE}Opening GitHub Pages deployment status...${NC}"
+  xdg-open "$GITHUB_DEPLOY_URL" 2>/dev/null ||
+    echo -e "${YELLOW}Please manually open: $GITHUB_DEPLOY_URL${NC}"
+
+  echo -e "\n${GREEN}Once the deployment is complete, you can install or reinstall your package with:${NC}"
+  echo -e "${BLUE}sudo pacman -Sy $pkg_name${NC} ${YELLOW}(fresh install or if version changed)${NC}"
+}
+
+# ==============================================
+# Function to modify an official Arch package
+# ==============================================
+modify_official_package() {
+  echo -e "\n${BLUE}=== Modify an Official Arch Package ===${NC}"
+
+  echo -e "\n${YELLOW}Fetching list of official Arch packages...${NC}"
+  echo -e "${BLUE}(This may take a moment)${NC}\n"
+
+  local pkg_name=$(pacman -Sql | fzf --prompt="Select a package to modify: " --height=40% --border)
+  if [ -z "$pkg_name" ]; then
+    echo -e "${RED}No package selected. Exiting.${NC}"
+    exit 1
+  fi
+  echo -e "${GREEN}Selected package: $pkg_name${NC}"
+
+  echo -en "${BLUE}Enter the new package name (leave empty to use '$pkg_name'): ${NC}"
+  read -r new_pkg_name
+
+  local original_pkg="$pkg_name"
+  [ -n "$new_pkg_name" ] && pkg_name="$new_pkg_name"
+
+  echo -e "${GREEN}Using package name: $pkg_name${NC}\n"
+
+  local pkg_dir="$SOURCES_DIR/$pkg_name"
+  handle_existing_package "$pkg_dir" "$original_pkg" "false"
+  build_and_deploy_package "$pkg_name" "$pkg_dir"
+}
+
+# ==============================================
+# Function to create a package from scratch
+# ==============================================
+create_package_from_scratch() {
+  echo -e "\n${BLUE}=== Create a Package from Scratch ===${NC}"
+
+  echo -en "${BLUE}Enter the package name: ${NC}"
+  read -r pkg_name
+
+  [ -z "$pkg_name" ] && error_exit "Package name cannot be empty"
+
+  echo -e "${GREEN}Using package name: $pkg_name${NC}"
+
+  local pkg_dir="$SOURCES_DIR/$pkg_name"
+  handle_existing_package "$pkg_dir" "" "true"
+  build_and_deploy_package "$pkg_name" "$pkg_dir"
+}
+
+# ==============================================
+# Function to update built packages
+# ==============================================
+update_built_packages() {
+  echo -e "\n${BLUE}=== Update Built Packages ===${NC}"
+
+  local pkg_names=$(find "$SOURCES_DIR" -maxdepth 1 -type d -exec sh -c '
+    for dir; do
+      if find "$dir" -maxdepth 1 -type f -name "*.pkg.tar.zst" -print -quit | grep -q .; then
+        basename "$dir"
+      fi
+    done
+  ' sh {} +)
+
+  echo -e "${YELLOW}\nCopying built packages to repository...${NC}"
+  if [ -n "$pkg_names" ]; then
+    echo "The following packages will be updated:"
+    echo -e "\n${BLUE}$pkg_names${NC}\n"
+
+    for pkg in $pkg_names; do
+      echo "Processing $pkg..."
+      for pkg_file in "$SOURCES_DIR/$pkg"/*.pkg.tar.zst; do
+        [ -f "$pkg_file" ] || continue
+        local pkg_size_mb=$(du -m "$pkg_file" | cut -f1)
+        if [ "$pkg_size_mb" -ge "$MAX_SIZE_MB" ]; then
+          echo -e "${YELLOW}Skipping $(basename "$pkg_file") (${pkg_size_mb}MB >= ${MAX_SIZE_MB}MB)${NC}"
+        else
+          cp "$pkg_file" "$X86_64_DIR/" 2>/dev/null
+          echo -e "${GREEN}Copied $(basename "$pkg_file") (${pkg_size_mb}MB)${NC}"
+        fi
+      done
+    done
+
+    echo -e "\nAll packages processed!"
+  else
+    echo "No packages with .pkg.tar.zst files found in $SOURCES_DIR"
+    exit 0
+  fi
+
+  update_repo_database
+  perform_git_operations "$pkg_names"
+
+  echo -e "\n${GREEN}=== Build and deployment initiated successfully! ===${NC}\n"
+  echo -e "${BLUE}Opening GitHub Pages deployment status...${NC}"
+  xdg-open "$GITHUB_DEPLOY_URL" 2>/dev/null ||
+    echo -e "${YELLOW}Please manually open: $GITHUB_DEPLOY_URL${NC}"
+
+  echo -e "\n${GREEN}Once the deployment is complete, you can install or reinstall your packages with:${NC}"
+  echo -e "${BLUE}sudo pacman -Sy package-name${NC} ${YELLOW}(fresh install or if version changed)${NC}"
+}
+
+# Main execution
+case $MODE_CHOICE in
+1) modify_official_package ;;
+2) create_package_from_scratch ;;
+3) update_built_packages ;;
+*)
+  echo -e "${RED}Invalid choice. Exiting.${NC}"
+  exit 1
+  ;;
+esac

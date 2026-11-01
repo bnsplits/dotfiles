@@ -1,0 +1,9 @@
+{
+  "rounded_corners": false,
+  "blur": {
+    "enabled": true
+  },
+  "shadow": {
+    "enabled": true
+  }
+}
