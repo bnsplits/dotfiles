@@ -89,7 +89,7 @@ for rel in "${SOURCE_PATHS[@]}"; do
             ! -path '*/store/data.json' \
             ! -path '*/store/colors.json' \
             ! -name 'secrets.lua' \
-            ! -path '*/json/monitors.json' \
+            ! -path '*/hypr/hyprland/json/*.json' \
             ! -name '.qmlls.ini' \
             ! -path '*/greeter/.luarc.json' \
             ! -path '*/gtk-3.0/bookmarks' \

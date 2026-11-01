@@ -44,7 +44,7 @@ Singleton {
     property bool transparentize: _jsonData.transparentize ?? true
     property bool isPowerSaverEnabled: _jsonData.isPowerSaverEnabled ?? false
     property bool forcePowerSaver: _jsonData.forcePowerSaver ?? false
-    property string mainMonitor: _jsonData.mainMonitor || ""
+    property string mainMonitor: _jsonData.mainMonitor || Quickshell.screens[0].name
     property var wallpaperProviderKeys: _jsonData.wallpaperProviderKeys || (_jsonData.wallhavenApiKey ? { "wallhaven": _jsonData.wallhavenApiKey } : ({}))
     property var launcherOverrides: _jsonData.launcherOverrides || []
 

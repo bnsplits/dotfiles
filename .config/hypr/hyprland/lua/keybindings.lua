@@ -22,11 +22,11 @@ local workspaces = {
 	["GRAVE"] = "back",
 }
 
--- hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("kitty"), { description = "Launch terminal", repeating = true })
--- hl.bind("SUPER + CONTROL + RETURN", hl.dsp.exec_cmd("kitty", { float = true }), { description = "Launch floating terminal" })
+hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("kitty"), { description = "Launch terminal", repeating = true })
+hl.bind("SUPER + CONTROL + RETURN", hl.dsp.exec_cmd("kitty", { float = true }), { description = "Launch floating terminal" })
 -- hl.bind("SUPER + SHIFT + RETURN", hl.dsp.exec_cmd("kitty $BN_SCRIPTS/tmux-main"), { description = "Launch main tmux session" })
-hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("ghostty"), { description = "Launch terminal", repeating = true })
-hl.bind("SUPER + CONTROL + RETURN", hl.dsp.exec_cmd("ghostty --gtk-single-instance=false", { float = true }), { description = "Launch floating terminal" })
+-- hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("ghostty"), { description = "Launch terminal", repeating = true })
+-- hl.bind("SUPER + CONTROL + RETURN", hl.dsp.exec_cmd("ghostty --gtk-single-instance=false", { float = true }), { description = "Launch floating terminal" })
 hl.bind("SUPER + SHIFT + RETURN", hl.dsp.exec_cmd("ghostty -e $BN_SCRIPTS/tmux-main"), { description = "Launch main tmux session" })
 
 hl.bind("SUPER + SPACE", hl.dsp.global("quickshell:launcher-toggle"), { description = "Toggle launcher" })
@@ -156,7 +156,7 @@ end, { description = "Toggle blur" })
 
 hl.bind("SUPER + G", function()
 	local general = json.load("general.json")
-	general._big_gaps_out = not general._big_gaps_out
+	general.big_gaps_out = not general.big_gaps_out
 	json.set("general.json", nil, general)
 end, { description = "Toggle gaps" })
 

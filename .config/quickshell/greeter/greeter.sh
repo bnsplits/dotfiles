@@ -10,4 +10,4 @@ export MOZ_ENABLE_WAYLAND=1
 export QT_QPA_PLATFORM=wayland
 export SDL_VIDEODRIVER=wayland
 
-exec sh -c 'start-hyprland -- --config __USER_HOME__/.config/quickshell/greeter/hyprland.lua' >/dev/null 2>&1
+exec sh -c 'start-hyprland -- --config /home/bnsplit/.config/quickshell/greeter/hyprland.lua' >/dev/null 2>&1

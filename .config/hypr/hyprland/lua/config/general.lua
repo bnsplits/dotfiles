@@ -11,7 +11,7 @@ hl.config({
 		allow_tearing = true,
 		locale = "en_GB",
 		gaps_in = 4,
-		gaps_out = general_json._big_gaps_out and general_json.gaps_out or 8,
+		gaps_out = general_json.big_gaps_out and general_json.gaps_out or 8,
 		border_size = 1,
 		no_focus_fallback = false,
 

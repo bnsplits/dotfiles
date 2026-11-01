@@ -76,8 +76,7 @@ Singleton {
             if (override && override.primaryAction) {
                 Quickshell.execDetached(["sh", "-c", override.primaryAction]);
             } else if (app.runInTerminal) {
-                // const command = ["sh", "-c", "kitty " + `"${app.execString.split('%')[0].trim()}"`];
-                const command = ["ghostty", "-e", "sh", "-c", app.execString.split('%')[0].trim()];
+                const command = ["sh", "-c", "kitty " + `"${app.execString.split('%')[0].trim()}"`];
                 Quickshell.execDetached(command);
             } else if (app.execute && typeof app.execute === 'function') {
                 app.execute();

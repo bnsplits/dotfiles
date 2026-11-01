@@ -3,6 +3,43 @@ local json = require("hyprland.lua.utils.dkjson")
 local config_dir = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
 local json_dir = config_dir .. "/hypr/hyprland/json/"
 
+local defaults = {
+	["decoration.json"] = {
+		rounded_corners = true,
+		blur = { enabled = true },
+		shadow = { enabled = true },
+	},
+	["general.json"] = {
+		big_gaps_out = false,
+		gaps_out = { top = 45, bottom = 45, left = 45, right = 45 },
+	},
+	["powersaver.json"] = { enabled = false },
+	["rules.json"] = { windowrules = { xray = true } },
+	["monitors.json"] = {},
+}
+
+local json_dir_ready = false
+
+local function ensure_json_dir()
+	if json_dir_ready then
+		return
+	end
+	local quoted = json_dir:gsub("'", "'\\''")
+	os.execute("mkdir -p '" .. quoted .. "'")
+	json_dir_ready = true
+end
+
+local function copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local result = {}
+	for k, v in pairs(value) do
+		result[k] = copy(v)
+	end
+	return result
+end
+
 local function resolve(path)
 	if path:sub(1, 1) == "/" or path:sub(1, 1) == "~" or path:sub(1, 5) == "$HOME" then
 		return path
@@ -32,6 +69,13 @@ local M = {}
 function M.load(path)
 	local f = io.open(resolve(path), "r")
 	if not f then
+		local default = defaults[path]
+		if default then
+			ensure_json_dir()
+			default = copy(default)
+			save(path, default)
+			return default
+		end
 		return {}
 	end
 	local content = f:read("*a")
