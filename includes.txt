@@ -35,6 +35,5 @@
 
 # Theming / fonts
 ~/.themes/bn-adw/
-~/.icons/bn-adwaita/
 ~/.fonts/
 /usr/share/fonts/Outfit/
