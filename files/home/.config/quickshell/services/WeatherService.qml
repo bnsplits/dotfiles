@@ -23,6 +23,7 @@ Singleton {
         path: Paths.weatherFile
         watchChanges: true
         blockLoading: true
+        printErrors: false
         onFileChanged: {
             reload();
             const content = text();
