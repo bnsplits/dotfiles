@@ -120,7 +120,7 @@ Scope {
 
             Behavior on anchors.topMargin {
                 NumberAnimation {
-                    duration: rootSurface.barHidden ? Theme.animations.duration.fast : Theme.animations.duration.slow
+                    duration: Theme.animations.duration.standard
                     easing.type: Theme.animations.easing.outQuad
                 }
             }
@@ -165,7 +165,7 @@ Scope {
 
             Behavior on anchors.topMargin {
                 NumberAnimation {
-                    duration: rootSurface.barHidden ? Theme.animations.duration.fast : Theme.animations.duration.slow
+                    duration: Theme.animations.duration.standard
                     easing.type: Theme.animations.easing.outQuad
                 }
             }
