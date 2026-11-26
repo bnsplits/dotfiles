@@ -8,8 +8,6 @@
 # 1. Trigger the picker in quickshell
 qs ipc call screensharepicker start "$XDPH_WINDOW_SHARING_LIST"
 
-notify-send "XDP Hyprland" "$XDPH_WINDOW_SHARING_LIST"
-
 # 2. Wait for the selection
 SELECTION=$(qs ipc wait screensharepicker wait)
 
