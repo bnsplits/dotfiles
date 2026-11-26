@@ -432,7 +432,7 @@ Singleton {
     }
 
     Connections {
-        target: GlobalSettings
+        target: GlobalData
         function onIsRecordingChanged() {
             _syncBarModel();
         }
