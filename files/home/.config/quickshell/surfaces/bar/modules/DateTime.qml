@@ -411,6 +411,7 @@ BarModule {
                         id: emptyText
                         visible: root.selectedEvents.length === 0
                         anchors.centerIn: parent
+                        anchors.verticalCenterOffset: -21   // (38 header + 4 spacing) / 2
                         width: parent.width - 16
                         text: CalendarService.error !== "" ? CalendarService.error : "No events"
                         color: Theme.colors.textMuted
