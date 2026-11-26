@@ -14,12 +14,13 @@ PanelWindow {
     screen: Quickshell.screens.find(s => s.name === GlobalSettings.mainMonitor) ?? Quickshell.screens[0]
 
     readonly property HyprlandMonitor monitor: HyprlandService.getMonitorOfScreen(screen)
+    readonly property bool suppressed: GlobalCache.loadLockScreen || ["controlcenter", "battery"].includes(GlobalStates.expandedBarModule.toLowerCase())
     property alias notificationListView: notificationListView
     property int margin: 8 + 8
 
     WlrLayershell.namespace: "quickshell:notifications"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: GlobalStates.isNotificationActionsMenuOpenVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: root.suppressed ? WlrKeyboardFocus.None : (GlobalStates.isNotificationActionsMenuOpenVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
     exclusionMode: ExclusionMode.Ignore
 
     anchors {
@@ -36,13 +37,14 @@ PanelWindow {
         readonly property real delegatesH: Math.max(0, notificationListView.contentHeight - headerH)
 
         y: headerH
-        width: root.implicitWidth
-        height: delegatesH
+        width: root.suppressed ? 0 : root.implicitWidth
+        height: root.suppressed ? 0 : delegatesH
     }
 
     StyledListView {
         id: notificationListView
-        opacity: GlobalCache.loadLockScreen || ["controlcenter", "battery"].includes(GlobalStates.expandedBarModule.toLowerCase()) ? 0 : 1
+        opacity: root.suppressed ? 0 : 1
+        enabled: !root.suppressed
         anchors.fill: parent
         spacing: root.margin / 2
         transitionStyle: "popup"
@@ -61,7 +63,7 @@ PanelWindow {
 
         header: Item {
             width: notificationListView.width
-            height: ((GlobalStates.showBar && GlobalSettings.loadBar && !GlobalSettings.hideTopBar && !(root.monitor.activeWorkspace.hasFullscreen && !Hyprland.activeToplevel?.wayland?.maximized)) ? Theme.sizes.barHeight : 0) + root.margin
+            height: ((GlobalStates.showBar && GlobalSettings.loadBar && !GlobalSettings.hideTopBar && !((root.monitor?.activeWorkspace?.hasFullscreen ?? false) && !Hyprland.activeToplevel?.wayland?.maximized)) ? Theme.sizes.barHeight : 0) + root.margin
 
             Behavior on height {
                 NumberAnimation {
