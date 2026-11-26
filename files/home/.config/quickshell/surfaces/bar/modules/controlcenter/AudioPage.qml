@@ -72,7 +72,10 @@ ControlCenterPage {
                             return AudioService.getSinkMaterialSymbol(delegate.node);
                         }
                         inactiveOpacity: 0.5
-                        onClicked: delegate.node.audio.muted = delegate.node.audio.muted ? false : true
+                        onClicked: {
+                            if (delegate.node?.audio)
+                                delegate.node.audio.muted = !delegate.node.audio.muted;
+                        }
                     }
                 }
                 Component {
@@ -118,13 +121,16 @@ ControlCenterPage {
                 implicitHeight: 28
                 showIcon: false
                 leftBorder: false
-                value: delegate.node.audio.volume
-                onMoved: delegate.node.audio.volume = value
+                value: delegate.node?.audio?.volume ?? 0
+                onMoved: {
+                    if (delegate.node?.audio)
+                        delegate.node.audio.volume = value;
+                }
                 animationEnabled: false
                 from: 0
                 to: 1
                 showValue: true
-                valueText: Math.round(delegate.node.audio.volume * 100) + "%"
+                valueText: Math.round((delegate.node?.audio?.volume ?? 0) * 100) + "%"
 
                 Timer {
                     interval: 200
