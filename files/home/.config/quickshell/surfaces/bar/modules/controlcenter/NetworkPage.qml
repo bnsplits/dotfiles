@@ -76,10 +76,10 @@ ControlCenterPage {
                 id: networkDelegate
                 required property Network modelData
                 required property int index
-                property bool isWired: modelData.device?.type === DeviceType.Wired
-                property bool isConnected: modelData.connected
-                property bool isConnecting: modelData.state === ConnectionState.Connecting
-                property bool isKnown: modelData.known
+                property bool isWired: modelData?.device?.type === DeviceType.Wired
+                property bool isConnected: modelData?.connected ?? false
+                property bool isConnecting: modelData?.state === ConnectionState.Connecting
+                property bool isKnown: modelData?.known ?? false
                 property bool isHovered: false
                 property bool showPasswordInput: false
 
@@ -123,7 +123,7 @@ ControlCenterPage {
                             iconName: {
                                 if (networkDelegate.isWired)
                                     return networkDelegate.isConnected ? "lan" : "settings_ethernet";
-                                const strength = networkDelegate.modelData.signalStrength * 100 || 0;
+                                const strength = (networkDelegate.modelData?.signalStrength ?? 0) * 100;
                                 if (strength >= 75)
                                     return "signal_wifi_4_bar";
                                 if (strength >= 50)
@@ -143,8 +143,8 @@ ControlCenterPage {
                             StyledText {
                                 text: {
                                     if (networkDelegate.isWired)
-                                        return networkDelegate.modelData.name || NetworkService.ethernetInterface?.name || "Wired";
-                                    return networkDelegate.modelData.name;
+                                        return networkDelegate.modelData?.name || NetworkService.ethernetInterface?.name || "Wired";
+                                    return networkDelegate.modelData?.name ?? "";
                                 }
                                 font.weight: Font.DemiBold
                                 font.pixelSize: Theme.fontPixelSizes.small
@@ -226,6 +226,8 @@ ControlCenterPage {
                     onExited: networkDelegate.isHovered = false
                     onClicked: {
                         const net = networkDelegate.modelData;
+                        if (!net)
+                            return;
                         if (networkDelegate.isWired) {
                             if (net.connected)
                                 net.disconnect();

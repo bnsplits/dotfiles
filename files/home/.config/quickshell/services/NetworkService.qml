@@ -22,15 +22,15 @@ Singleton {
 
     property string activeInterfaceName: (ethernetConnected ? ethernetInterface?.name : wifiInterface?.name) ?? ""
 
-    property list<WifiNetwork> wifiNetworks: (wifiInterface?.networks?.values ? [...wifiInterface.networks.values].sort((a, b) => (b?.connected - a?.connected) || ((b?.state === ConnectionState.Connecting) - (a?.state === ConnectionState.Connecting)) || (b?.signalStrength - a?.signalStrength)) : [])
-    property list<Network> ethernetNetworks: (ethernetInterface?.networks?.values ? [...ethernetInterface.networks.values].sort((a, b) => (b?.connected - a?.connected) || ((b?.state === ConnectionState.Connecting) - (a?.state === ConnectionState.Connecting)) || (b?.signalStrength - a?.signalStrength)) : [])
+    property list<WifiNetwork> wifiNetworks: (wifiInterface?.networks?.values ? [...wifiInterface.networks.values].filter(n => n).sort((a, b) => (b?.connected - a?.connected) || ((b?.state === ConnectionState.Connecting) - (a?.state === ConnectionState.Connecting)) || (b?.signalStrength - a?.signalStrength)) : [])
+    property list<Network> ethernetNetworks: (ethernetInterface?.networks?.values ? [...ethernetInterface.networks.values].filter(n => n).sort((a, b) => (b?.connected - a?.connected) || ((b?.state === ConnectionState.Connecting) - (a?.state === ConnectionState.Connecting)) || (b?.signalStrength - a?.signalStrength)) : [])
 
-    property WifiNetwork connectedWifiNetwork: wifiNetworks.find(n => n.state === ConnectionState.Connected || n.state === ConnectionState.Connecting) ?? null
-    property Network connectedEthernetNetwork: ethernetNetworks.find(n => n.state === ConnectionState.Connected || n.state === ConnectionState.Connecting) ?? null
+    property WifiNetwork connectedWifiNetwork: wifiNetworks.find(n => n?.state === ConnectionState.Connected || n?.state === ConnectionState.Connecting) ?? null
+    property Network connectedEthernetNetwork: ethernetNetworks.find(n => n?.state === ConnectionState.Connected || n?.state === ConnectionState.Connecting) ?? null
 
     property Network wiredNetwork: connectedEthernetNetwork ?? ethernetInterface?.network ?? null
 
-    property list<Network> allNetworks: [...(wiredNetwork ? [wiredNetwork] : []), ...(wifiOn ? wifiNetworks : [])]
+    property list<Network> allNetworks: [...(wiredNetwork ? [wiredNetwork] : []), ...(wifiOn ? wifiNetworks : [])].filter(n => n)
 
     property bool wifiConnecting: connectedWifiNetwork?.state === ConnectionState.Connecting
 
