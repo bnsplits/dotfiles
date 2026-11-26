@@ -94,6 +94,12 @@ StyledRectangle {
         GlobalStates.isNotificationActionsMenuOpenVisible = false;
     }
 
+    function invokeAction(groupIndex, actionIndex) {
+        const action = root.actionGroups[groupIndex]?.[actionIndex];
+        if (action)
+            action.invoke();
+    }
+
     function refreshTime() {
         relativeTime = computeRelativeTime();
         timeRefreshTimer.interval = nextUpdateInterval();
@@ -408,7 +414,7 @@ StyledRectangle {
                 }
                 visible: groupRow.isSingle
                 label: groupRow.modelData[0]?.text || "Action"
-                onActivated: groupRow.modelData[0]?.invoke()
+                onActivated: root.invokeAction(groupRow.index, 0)
             }
 
             // Left pill (first of two)
@@ -420,7 +426,7 @@ StyledRectangle {
                 visible: !groupRow.isSingle
                 width: (parent.width - 6) / 2
                 label: groupRow.modelData[0]?.text || "Action"
-                onActivated: groupRow.modelData[0]?.invoke()
+                onActivated: root.invokeAction(groupRow.index, 0)
             }
 
             // Right pill (second of two)
@@ -434,7 +440,7 @@ StyledRectangle {
                 visible: !groupRow.isSingle
                 width: (parent.width - 6) / 2 - (groupRow.showExpand ? 38 : 0)
                 label: groupRow.modelData[1]?.text || "Action"
-                onActivated: groupRow.modelData[1]?.invoke()
+                onActivated: root.invokeAction(groupRow.index, 1)
 
                 Behavior on width {
                     NumberAnimation {

@@ -272,7 +272,9 @@ ControlCenterPage {
                         Repeater {
                             model: notificationDelegate.modelData.actions
                             delegate: StyledRectangle {
+                                id: actionDelegate
                                 required property var modelData
+                                required property int index
                                 implicitWidth: actionLabel.implicitWidth + 24
                                 implicitHeight: 34
                                 baseRadius: height / 2
@@ -300,7 +302,14 @@ ControlCenterPage {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: parent.modelData.invoke()
+                                    onClicked: {
+                                        const notification = notificationDelegate.modelData;
+                                        if (!notification || !NotificationService.trackedNotificationsList.includes(notification))
+                                            return;
+                                        const action = notification.actions?.[actionDelegate.index];
+                                        if (action)
+                                            action.invoke();
+                                    }
                                 }
                             }
                         }
