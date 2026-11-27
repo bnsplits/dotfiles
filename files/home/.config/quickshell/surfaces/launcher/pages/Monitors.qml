@@ -455,6 +455,7 @@ BasePage {
             text: axisControl.label
             font.pixelSize: Theme.fontPixelSizes.smallest
             color: Theme.colors.textMuted
+            Layout.alignment: Qt.AlignHCenter
         }
         RowLayout {
             StyledIconButton {
