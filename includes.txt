@@ -1,5 +1,6 @@
 # Hypr
 ~/.config/hypr/
+~/.config/xdg-desktop-portal/hyprland-portals.conf
 
 # Quickshell
 ~/.config/quickshell/
