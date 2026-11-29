@@ -1,9 +1,10 @@
 #!/usr/bin/bash
 # Upscale the current wallpaper 2x with upscayl, keeping a backup of the original.
 # Triggered from the quickshell launcher (command.27). Long-running: caller uses
-# execDetached, this script notifies via `qs ipc call popup ...` on finish.
+# execDetached; this script owns the progress card (showProgress -> setProgress ->
+# completeProgress) and finishes by morphing it into a success/error toast.
 
-set -u
+set -uo pipefail
 
 DATA_JSON="$HOME/.config/quickshell/store/data.json"
 SETTINGS_JSON="$HOME/.config/quickshell/store/settings.json"
@@ -14,14 +15,52 @@ MODEL="realesr-animevideov3-x2"
 MODELS_DIR="/usr/lib/upscayl/models"
 LOG="/tmp/bnsplit/upscale-wallpaper.log"
 BACKUP_DIR="$HOME/.cache/bnsplit/upscale-backups"
+LOCK="/tmp/bnsplit/upscale-wallpaper.lock"
+
+# Progress card handle. Not named UID: that variable is readonly in bash.
+PUID=""
+DONE=0
+
+# prog <0..1> [stage text] - no-op when the card could not be created.
+prog() {
+  [ -n "$PUID" ] && qs ipc call popup setProgress "$PUID" "$1" "${2:-}" >/dev/null 2>&1
+  return 0
+}
+
+# finish <true|false> <title> <message> - morphs the card into a timed toast.
+# Without a card (PUID empty) the popup falls back to a plain toast.
+finish() {
+  (( DONE )) && return 0
+  DONE=1
+  qs ipc call popup completeProgress "${PUID:--1}" "$1" "$2" "$3" 4000 >/dev/null 2>&1
+  return 0
+}
 
 fail() {
-  qs ipc call popup showError "Upscale Failed" "$1 (see $LOG)" 4000
+  finish false "Upscale Failed" "$1 (see $LOG)"
   exit 1
 }
 
+cleanup() {
+  [[ "$(cat "$LOCK" 2>/dev/null)" == "$$" ]] && rm -f -- "$LOCK"
+  return 0
+}
+
+# Never leave a sticky card or a stale lock behind if we get killed mid-run.
+trap 'finish false "Upscale Failed" "Interrupted (see $LOG)"; cleanup' EXIT
+
 mkdir -p "$(dirname "$LOG")" /tmp/bnsplit "$BACKUP_DIR"
 : >"$LOG"
+
+# Single instance: two concurrent runs would overwrite the same wallpaper file.
+# A PID file is used instead of flock so that daemonizing children (awww, etc.)
+# cannot inherit the lock fd and keep the lock held after we exit.
+if [[ -f "$LOCK" ]] && kill -0 "$(cat "$LOCK" 2>/dev/null)" 2>/dev/null; then
+  fail "An upscale is already running"
+fi
+echo $$ >"$LOCK"
+
+PUID=$(qs ipc call popup showProgress "Upscaling Wallpaper" "Preparing..." 2>>"$LOG" | tr -cd '0-9')
 
 # Resolve current wallpaper from quickshell data (legacy: settings), fallback to cached copy.
 WALL=$(qs ipc call data get wallpaperPath 2>>"$LOG" || true)
@@ -63,20 +102,38 @@ cp -- "$WALL" "$BACKUP_DIR/$BACKUP_NAME" 2>>"$LOG" || fail "Could not back up or
 
 TMP_OUT=$(mktemp "/tmp/bnsplit/upscaled.XXXXXX$EXT") || fail "Could not create temp file"
 
-upscayl-bin -i "$WALL" -o "$TMP_OUT" -s "$SCALE" -t 100 -m "$MODELS_DIR" -n "$MODEL" >>"$LOG" 2>&1 ||
-  fail "upscayl-bin failed"
-[ -f "$TMP_OUT" ] || fail "upscayl produced no output"
+# upscayl-bin reports its own progress as "NN.NN%" lines on stdout; mirror the
+# output into the log and drive the card bar from it (5% steps -> ~20 IPC calls).
+prog 0.05 "Upscaling..."
+last=0
+upscayl-bin -i "$WALL" -o "$TMP_OUT" -s "$SCALE" -t 100 -m "$MODELS_DIR" -n "$MODEL" 2>&1 |
+  while IFS= read -r line; do
+    printf '%s\n' "$line" >>"$LOG"
+    [[ "$line" == *% ]] || continue
+    pct=${line%\%}
+    [[ "$pct" =~ ^[0-9]+(\.[0-9]+)?$ ]] || continue
+    ipct=${pct%.*}
+    (( ipct % 5 == 0 )) || continue
+    (( ipct == last )) && continue
+    last=$ipct
+    # Map 0-100% of the upscale onto 5-80% of the card.
+    prog "$(awk -v p="$ipct" 'BEGIN { printf "%.2f", 0.05 + p * 0.0075 }')"
+  done || fail "upscayl-bin failed"
+[ -s "$TMP_OUT" ] || fail "upscayl produced no output"
 
 # Always recompress (matches the nushell inspiration): JPEG-encode in place,
 # keeping the original filename/extension.
+prog 0.85 "Recompressing..."
 magick "$TMP_OUT" -sampling-factor 4:2:0 -strip -quality "$QUALITY" -interlace JPEG "$TMP_OUT" >>"$LOG" 2>&1 ||
   fail "magick recompress failed"
 
+prog 0.92 "Replacing wallpaper..."
 cat -- "$TMP_OUT" >"$WALL" 2>>"$LOG" || fail "Could not replace original"
 rm -f -- "$TMP_OUT"
 
+prog 0.95 "Re-applying wallpaper..."
 "$BN_SCRIPTS/select-wallpaper" --path "$WALL" >>"$LOG" 2>&1 ||
   fail "Re-applying wallpaper failed"
 
 SIZE=$(du -h -- "$WALL" | cut -f1)
-qs ipc call popup showSuccess "Wallpaper Upscaled" "2x upscale applied ($SIZE)" 4000
+finish true "Wallpaper Upscaled" "2x upscale applied ($SIZE)"

@@ -154,9 +154,9 @@ Singleton {
                 return root.popup.showProgress(title, message);
             return -1;
         }
-        function setProgress(uid: int, value: real): void {
+        function setProgress(uid: int, value: real, message: string): void {
             if (root.popup)
-                root.popup.setProgress(uid, value);
+                root.popup.setProgress(uid, value, message);
         }
         function completeProgress(uid: int, ok: bool, title: string, message: string, duration: int): void {
             if (root.popup)

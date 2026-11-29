@@ -85,11 +85,14 @@ PanelWindow {
         return uid;
     }
 
-    function setProgress(uid, value) {
+    // message is optional: long jobs use it to update the stage text ("Recompressing").
+    function setProgress(uid, value, message) {
         const i = indexOfUid(uid);
         if (i === -1)
             return;
         popupModel.setProperty(i, "progress", Math.min(1, Math.max(0, value)));
+        if (message !== undefined && message !== null && message !== "")
+            popupModel.setProperty(i, "message", message);
     }
 
     // Morphs a manual progress popup into a timed success/error toast.

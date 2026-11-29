@@ -71,5 +71,5 @@ const commands = [
     { id: "command.26", name: "Reload Shell", desc: "Reload the QuickShell configuration", icon: "restart_alt", iconType: "material", actionType: "reload_quickshell" },
 
     // --- Wallpaper ---
-    { id: "command.27", name: "Upscale Wallpaper (2x)", desc: "2x-upscale and re-apply current wallpaper", icon: "hd", iconType: "material", exec: ["sh", "-c", "$BN_SCRIPTS/upscale-wallpaper"], popup: { type: "info", title: "Upscaling Wallpaper", message: "Please wait a few seconds...", duration: -1 } },
+    { id: "command.27", name: "Upscale Wallpaper (2x)", desc: "2x-upscale and re-apply current wallpaper", icon: "hd", iconType: "material", exec: ["sh", "-c", "$BN_SCRIPTS/upscale-wallpaper"] },
 ];
