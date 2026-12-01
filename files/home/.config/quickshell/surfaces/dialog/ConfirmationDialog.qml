@@ -90,7 +90,6 @@ FocusScope {
                 Layout.alignment: Qt.AlignBottom
                 animationEnableDelay: 0
                 backgroundColor: ColorUtils.transparentize(Theme.colors.bgSurface, 0.65)
-
                 entries: [confirmationPopup.cancelText, confirmationPopup.proceedText]
                 currentIndex: 0
 

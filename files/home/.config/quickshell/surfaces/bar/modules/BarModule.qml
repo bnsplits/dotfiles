@@ -63,7 +63,6 @@ StyledClippingRectangle {
     signal rightButtonClicked
 
     baseRadius: (Theme.sizes.barModuleBaseHeight / 2) + 16
-
     color: isCompactResting ? "transparent" : (GlobalSettings.transparentize && !GlobalSettings.isPowerSaverEnabled ? ColorUtils.transparentize(Theme.colors.bgBase, 0.72) : Theme.colors.bgBase)
     border.color: isCompactResting ? "transparent" : Theme.colors.borderFrame
     border.width: 1

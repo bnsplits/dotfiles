@@ -150,7 +150,6 @@ ListView {
         contentItem: StyledRectangle {
             implicitWidth: scrollbar.interactive ? 6 : 2
             implicitHeight: scrollbar.interactive ? 6 : 2
-
             baseRadius: width / 2
             color: scrollbar.pressed ? Theme.colors.outline : Theme.colors.white
             opacity: 0.0

@@ -239,7 +239,6 @@ WlSessionLock {
 
                             height: 40
                             width: row.implicitWidth + 20
-
                             color: (!isCharging && !isWarning && !isCritical) ? ColorUtils.transparentize(accent, 0.10) : ColorUtils.transparentize(ColorUtils.mix(accent, Theme.colors.bgBase, 0.30), 0.70)
                             border.color: ColorUtils.transparentize(accent, 0.25)
                             visible: battery.ready && battery.isLaptopBattery

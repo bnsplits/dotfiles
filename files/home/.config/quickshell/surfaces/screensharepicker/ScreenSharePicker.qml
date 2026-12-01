@@ -39,7 +39,6 @@ PanelWindow {
             spacing: 32
             clip: true
             interactive: true
-
             currentIndex: Math.floor(ScreenShareService.selectedIndex / ScreenShareService.itemsPerPage)
 
             Repeater {

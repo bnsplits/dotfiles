@@ -52,7 +52,6 @@ StyledRectangle {
     clip: true
     implicitWidth: Theme.sizes.notificationPopupWidth
     implicitHeight: Theme.sizes.notificationPopupHeight + (showReply ? inlineReplyHeight + replyToActionsGap : 0) + actionGroupsHeight
-
     color: GlobalSettings.transparentize && !GlobalSettings.isPowerSaverEnabled ? ColorUtils.transparentize(Theme.colors.bgBase, 0.72) : Theme.colors.bgBase
     baseRadius: Theme.rounding.large
     border.color: notification.urgency === NotificationUrgency.Critical ? Theme.colors.error : Theme.colors.borderFrameMid
@@ -312,7 +311,6 @@ StyledRectangle {
             anchors.leftMargin: 12
             anchors.rightMargin: 12
             verticalAlignment: Text.AlignVCenter
-
             placeholderText: root.notification?.inlineReplyPlaceholder || "Type something..."
             placeholderTextColor: Theme.colors.textMuted
             color: Theme.colors.white

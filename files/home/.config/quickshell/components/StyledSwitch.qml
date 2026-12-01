@@ -18,7 +18,6 @@ Switch {
         id: indicator
         anchors.fill: parent
         baseRadius: height / 2
-
         color: ColorUtils.transparentize(root.checked ? Theme.colors.color8 : Theme.colors.bgOverlay, root.enabled ? 0.65 : 0.35)
         border.color: ColorUtils.transparentize(root.checked ? Theme.colors.color8 : Theme.colors.borderMid, root.enabled ? 1 : 0.55)
         border.width: 1
@@ -29,13 +28,11 @@ Switch {
             width: indicator.width * 0.545
             height: indicator.height - 6
             baseRadius: height / 2
-
             forceShadow: true
             shadowColor: "#A0000000"
             shadowVerticalOffset: 2
             shadowHorizontalOffset: 1
             shadowBlur: 0.0
-
             color: root.enabled ? (root.checked ? Theme.colors.color16 : Theme.colors.textPrimary) : Theme.colors.textSecondary
 
             Behavior on x {

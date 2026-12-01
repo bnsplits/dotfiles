@@ -56,7 +56,6 @@ Item {
             strokeColor: "transparent"
             strokeWidth: 0
             fillColor: root.primaryColor
-
             startX: root.centerX
             startY: root.centerY
 

@@ -8,7 +8,6 @@ import "../lib/ColorUtils.js" as ColorUtils
 Rectangle {
     id: root
     color: "transparent"
-
     implicitHeight: 36
 
     property var entries: []
@@ -52,7 +51,6 @@ Rectangle {
                 color: isActive ? root.activeColor : hovered ? root.hoveredColor : root.inactiveColor
                 border.color: ColorUtils.transparentize(Theme.colors.white, isActive ? 0.25 : hovered ? 0.10 : 0)
                 border.width: 1
-
                 height: root.height
                 baseRadius: height / 2
                 clip: true

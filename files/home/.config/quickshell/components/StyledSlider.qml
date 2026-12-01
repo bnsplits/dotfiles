@@ -38,7 +38,6 @@ Slider {
     activeFocusOnTab: false
     focusPolicy: Qt.NoFocus
     implicitHeight: 32
-
     rightPadding: showValue ? valueTextWidth : 0
 
     Component.onCompleted: loadDelayTimer.start()

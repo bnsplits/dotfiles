@@ -87,7 +87,6 @@ FocusScope {
                 Layout.alignment: Qt.AlignBottom
                 animationEnableDelay: 0
                 backgroundColor: ColorUtils.transparentize(Theme.colors.bgSurface, 0.70)
-
                 entries: [informationPopup.okText]
                 currentIndex: 0
 

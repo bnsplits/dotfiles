@@ -105,8 +105,8 @@ BasePage {
                     root.translate();
                 }
             }
-            StyledRectangle {
 
+            StyledRectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 baseRadius: Theme.rounding.normal
@@ -178,8 +178,8 @@ BasePage {
                     root.translate();
                 }
             }
-            StyledRectangle {
 
+            StyledRectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 baseRadius: Theme.rounding.normal

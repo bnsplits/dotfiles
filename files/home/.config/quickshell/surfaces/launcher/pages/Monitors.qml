@@ -263,7 +263,6 @@ BasePage {
                         z: isDragged ? 100 : isSelected ? 99 : index
                         width: dims.w * previewArea.scaleFactor
                         height: dims.h * previewArea.scaleFactor
-
                         color: isSelected ? Theme.colors.color4 : Theme.colors.bgSurface
                         border.color: isSelected ? Theme.colors.color6 : Theme.colors.borderMid
                         border.width: 1

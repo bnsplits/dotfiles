@@ -110,7 +110,6 @@ BarModule {
     }
 
     expandedContent: Item {
-
         MouseArea {
             anchors.fill: parent
             onClicked: mouse => mouse.accepted = false

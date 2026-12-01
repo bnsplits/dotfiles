@@ -65,9 +65,7 @@ ControlCenterPage {
             id: contentRow
             Layout.fillWidth: true
             Layout.fillHeight: true
-
             visible: SystemTray.items.values.length > 0
-
             spacing: 16
 
             // Left: icon list

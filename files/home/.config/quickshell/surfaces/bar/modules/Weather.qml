@@ -42,7 +42,6 @@ BarModule {
         baseTopRightRadius: customTopRightRadius !== -1 ? customTopRightRadius : (isLast ? Theme.rounding.unsharpen : -1)
         baseBottomLeftRadius: customBottomLeftRadius !== -1 ? customBottomLeftRadius : (isFirst ? Theme.rounding.unsharpen : -1)
         baseBottomRightRadius: customBottomRightRadius !== -1 ? customBottomRightRadius : (isLast ? Theme.rounding.unsharpen : -1)
-
         color: ColorUtils.transparentize(Theme.colors.white, 0.05)
         border.color: ColorUtils.transparentize(Theme.colors.white, 0.12)
         border.width: 1
@@ -236,7 +235,6 @@ BarModule {
 
                             isFirst: index === 0
                             isLast: index === hourRepeater.count - 1
-
                             customBottomLeftRadius: isFirst ? width / 2 : -1
                             customBottomRightRadius: isLast ? width / 2 : -1
 

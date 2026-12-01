@@ -212,5 +212,4 @@ Singleton {
         id: systemClock
         precision: SystemClock.Seconds
     }
-
 }
