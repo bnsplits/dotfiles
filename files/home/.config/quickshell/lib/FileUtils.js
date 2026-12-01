@@ -50,3 +50,8 @@ function isValidPath(path) {
   const linuxPathRegex = /^(\/|~)([\w\s.\-\/])*$/;
   return linuxPathRegex.test(trimmed);
 }
+
+function pathToUri(path) {
+  if (typeof path !== "string" || path === "") return "";
+  return "file://" + path.split("/").map(s => encodeURIComponent(s).replace(/'/g, "%27")).join("/");
+}

@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs
 import "../lib/FuzzySort.js" as FuzzySort
 import "../lib/FuzzyFilter.js" as FuzzyFilter
+import "../lib/FileUtils.js" as FileUtils
 
 Singleton {
     id: root
@@ -234,6 +235,17 @@ Singleton {
     function openFocused() {
         if (root.focusedItem)
             Quickshell.execDetached(["gio", "open", root.focusedItem.path]);
+    }
+
+    function revealFocused() {
+        if (!root.focusedItemPath)
+            return false;
+        Quickshell.execDetached(["gdbus", "call", "--session",
+            "--dest", "org.freedesktop.FileManager1",
+            "--object-path", "/org/freedesktop/FileManager1",
+            "--method", "org.freedesktop.FileManager1.ShowItems",
+            `['${FileUtils.pathToUri(root.focusedItemPath)}']`, ""]);
+        return true;
     }
 
     Component.onCompleted: {

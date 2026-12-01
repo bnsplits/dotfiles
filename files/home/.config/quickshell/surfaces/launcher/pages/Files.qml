@@ -14,6 +14,7 @@ BasePage {
     navTarget: layout
     placeHolder: "Search files and folders..."
     currentItemPrimaryActionName: "Open"
+    currentItemSecondaryActionName: "Show in File Manager"
     pageIcon: "folder"
     pageIconType: "symbol"
     pageName: "Files"
@@ -35,8 +36,8 @@ BasePage {
     }
 
     function secondaryAction() {
-        if (FilesService.focusedItemPath)
-            root.searchText = FilesService.focusedItemPath + (FilesService.focusedItemMime === "inode/directory" ? "/" : "");
+        if (FilesService.revealFocused())
+            GlobalStates.showLauncher = false;
     }
 
     SplitLayout {
