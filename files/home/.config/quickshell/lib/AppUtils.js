@@ -18,8 +18,13 @@ function getAppIcon(query, apps, alternatives = []) {
     for (const q of [query, ...alternatives]) {
         if (!q || invalidPattern.test(q)) continue;
 
+        const needle = q.toLowerCase();
+        const stem = needle.replace(/\.desktop$/, "");
+        const exact = apps.find(app => app.startupClass?.toLowerCase().replace(/\.desktop$/, "") === stem || app.id?.replace(/\.desktop$/, "").toLowerCase() === stem || app.name?.toLowerCase() === needle);
+        if (exact?.icon) return exact.icon;
+
         const filtered = FuzzyFilter.search(q, apps, {
-            threshold: 0,
+            threshold: 0.5,
             limit: 1,
             all: false,
             keys: searchFields,

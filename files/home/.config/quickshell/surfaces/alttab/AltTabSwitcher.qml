@@ -236,7 +236,11 @@ PanelWindow {
                                         }
 
                                         StyledIcon {
-                                            iconName: AppUtils.getAppIcon(toplevelItem.modelData.lastIpcObject["initialClass"], [...new Set(DesktopEntries.applications.values)])
+                                            iconName: AppUtils.getAppIcon(
+                                                toplevelItem.modelData.wayland?.appId || toplevelItem.modelData.lastIpcObject.class,
+                                                [...new Set(DesktopEntries.applications.values)],
+                                                [toplevelItem.modelData.lastIpcObject.class, toplevelItem.modelData.lastIpcObject.initialClass]
+                                            )
                                             iconSize: 24
                                             useIconTheme: true
                                             placeHolder: "applications-system"
