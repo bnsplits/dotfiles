@@ -198,7 +198,16 @@ Singleton {
 
     function _launchUpdate(packages) {
         const yayCmd = packages.length > 0 ? ["yay", "-S", "--noconfirm", ...packages].join(" ") : "yay -Syu --noconfirm";
-        Hyprland.dispatch(`hl.dsp.exec_cmd("kitty --title=quickshell-system-update bash ${Paths.systemUpdateScript} ${yayCmd}", { float = true, workspace = require('hyprland.lua.utils.workspaces').get_target_workspace('new', false) })`);
+        Hyprland.dispatch('require("hyprland.lua.utils.workspaces"):go("new")');
+        updateWindowTimer.yayCmd = yayCmd;
+        updateWindowTimer.restart();
+    }
+
+    Timer {
+        id: updateWindowTimer
+        property string yayCmd: ""
+        interval: 100
+        onTriggered: Quickshell.execDetached(["kitty", "-o", "initial_window_width=122c", "-o", "initial_window_height=32c", "-o", "single_window_padding_width=0", "--title=quickshell-system-update", "bash", Paths.systemUpdateScript, updateWindowTimer.yayCmd]);
     }
 
     Component.onCompleted: {

@@ -8,6 +8,7 @@ local powersaver_json = json.load("powersaver.json")
 
 -- Repeated match patterns
 local floating_classes = "^(blueman-manager|org.pulseaudio.pavucontrol|org.gnome.Calculator|com.saivert.pwvucontrol|qalculate-gtk|org.gnome.Characters|org.gnome.clocks|org.gnome.Tecla|PortProton|clipse.*|float|smile|waypaper|org.kde.kdeconnect.daemon|dev.bragefuglseth.Keypunch.Devel|flameshot|nz.co.mega.megasync|Bitwarden)$"
+local floating_titles = "^(package-install|package-uninstall|quickshell-system-update)$"
 local small_floating_classes = "^(org.pulseaudio.pavucontrol|com.saivert.pwvucontrol|qalculate-gtk|org.gnome.clocks|clipse.*|waypaper)$"
 local large_floating_classes = "^(org.gnome.Geary|io.github.kaii_lb.Overskride|org.gnome.Settings|float)$"
 local opaque_classes = "^(zen|firefox-nightly|helium|brave-origin|brave|spotify|vesktop|org.gnome.Snapshot|google-chrome|hayase|mpv|nz.co.mega.megasync|virt-manager|Emulator|scrcpy)$"
@@ -18,6 +19,13 @@ hl.window_rule({
 	match = { class = ".*" },
 	opacity = "0.92",
 	enabled = windowrules_json.xray and not powersaver_json.enabled,
+})
+
+-- Floating titles
+hl.window_rule({
+	match = { title = floating_titles },
+	float = true,
+	center = true,
 })
 
 -- Floating classes
