@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import qs
 import qs.components
 import qs.services
@@ -65,6 +66,11 @@ BasePage {
     Component.onCompleted: TasksService._loadStatus()
     onFilteredTasksChanged: layout.resetToTopInstant()
 
+    function onShown() {
+        if (root.showTaskSheet)
+            titleField.forceActiveFocus();
+    }
+
     // Sheet actions
     function openTaskSheet() {
         titleField.text = "";
@@ -124,6 +130,14 @@ BasePage {
             return;
         }
         openTaskSheet();
+    }
+
+    function copyTaskDetails() {
+        const task = root.focusedTask;
+        if (!task)
+            return;
+        GlobalIpc.popup.showInfo("Copied to clipboard", "", 1000);
+        Quickshell.clipboardText = task.description ? `${task.content ?? ""}\n\n${task.description}` : (task.content ?? "");
     }
 
     function escapeAction() {
@@ -280,6 +294,12 @@ BasePage {
                         horizontalAlignment: Text.AlignLeft
                     }
                 }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.RightButton
+                onClicked: root.copyTaskDetails()
             }
         }
 
