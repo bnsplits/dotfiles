@@ -41,6 +41,7 @@ hl.bind("SUPER + B", hl.dsp.exec_cmd("qs ipc call settings toggle hideTopBar"), 
 hl.bind("SUPER + W", hl.dsp.global("quickshell:launcher-wallpaper"), { description = "Select wallpaper" })
 hl.bind("SUPER + U", hl.dsp.global("quickshell:launcher-unsplash"), { description = "Unsplash" })
 hl.bind("SUPER + A", hl.dsp.global("quickshell:launcher-wallhaven"), { description = "Wallhaven" })
+hl.bind("SUPER + S", hl.dsp.global("quickshell:launcher-websearch"), { description = "Web Search" })
 hl.bind("SUPER + CONTROL + W", hl.dsp.exec_cmd("$BN_SCRIPTS/select-wallpaper --random"), { description = "Random wallpaper" })
 hl.bind("SUPER + CONTROL + R", hl.dsp.exec_cmd("$BN_SCRIPTS/qs-nothp kill; $BN_SCRIPTS/qs-nothp"), { description = "Restart Quickshell" })
 hl.bind("SUPER + SHIFT + R", hl.dsp.global("quickshell:bar-resources"), { description = "Toggle bar resources module" })
@@ -54,7 +55,6 @@ hl.bind("SUPER + SHIFT + Q", hl.dsp.global("quickshell:launcher-processes"), { d
 hl.bind("SUPER + PERIOD", hl.dsp.global("quickshell:launcher-emojis"), { description = "Emoji picker" })
 hl.bind("XF86Calculator", hl.dsp.global("quickshell:launcher-calculator"), { repeating = true })
 
-hl.bind("SUPER + S", hl.dsp.layout("swapsplit"), { description = "Swap split" })
 hl.bind("SUPER + Y", hl.dsp.layout("togglesplit"), { description = "Toggle window split" })
 hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Close window", repeating = true })
 hl.bind("SUPER + T", function()
