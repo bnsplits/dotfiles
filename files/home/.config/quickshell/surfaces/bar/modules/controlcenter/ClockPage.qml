@@ -36,6 +36,7 @@ ControlCenterPage {
         font.weight: Font.Bold
         horizontalAlignment: Text.AlignHCenter
         implicitWidth: 50
+        focusPolicy: Qt.ClickFocus
         color: Theme.colors.textBright
         Keys.onLeftPressed: event => event.accepted = true
         Keys.onRightPressed: event => event.accepted = true

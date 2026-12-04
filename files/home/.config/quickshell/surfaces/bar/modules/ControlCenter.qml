@@ -158,6 +158,9 @@ BarModule {
             } else if (event.key === Qt.Key_Backtab) {
                 ControlCenterService.currentExpandableIndex = Math.max(ControlCenterService.currentExpandableIndex - 1, 0);
                 event.accepted = true;
+            } else if (event.key === Qt.Key_Escape) {
+                GlobalStates.expandedBarModule = "";
+                event.accepted = true;
             }
         }
 
@@ -221,6 +224,7 @@ BarModule {
                     function onCurrentExpandableIndexChanged() {
                         if (swipeView.currentIndex !== ControlCenterService.currentExpandableIndex)
                             swipeView.currentIndex = ControlCenterService.currentExpandableIndex;
+                        expandedContentItem.forceActiveFocus();
                     }
                 }
 

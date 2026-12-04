@@ -348,6 +348,7 @@ ControlCenterPage {
                             StyledTextField {
                                 id: replyInput
                                 Layout.fillWidth: true
+                                focusPolicy: Qt.ClickFocus
                                 horizontalAlignment: Text.AlignLeft
                                 placeholderText: notificationDelegate.modelData.inlineReplyPlaceholder || "Reply..."
                                 onAccepted: {
