@@ -54,6 +54,7 @@ PanelWindow {
         anchors.margins: 48
         opacity: root.show && AltTabService.totalScreencopyViews > 0 ? 1 : 0
         focus: true
+        clip: true
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Alt) {
