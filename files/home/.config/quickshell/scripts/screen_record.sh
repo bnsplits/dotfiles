@@ -1,5 +1,5 @@
 #!/bin/bash
-RECORD_DIR="$HOME/Videos/Record"
+RECORD_DIR="$HOME/Videos/Records"
 mkdir -p "$RECORD_DIR"
 
 get_latest() { find "$RECORD_DIR" -name "*.mkv" -type f -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2-; }
