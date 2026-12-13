@@ -100,12 +100,7 @@ Singleton {
             const mode = `${cfg.width}x${cfg.height}@${cfg.refreshRate}`;
             const position = `${cfg.x}x${cfg.y}`;
 
-            let mirrorName = "";
-            if (cfg.mirrorOf && cfg.mirrorOf !== "none" && cfg.mirrorOf !== "") {
-                const mirrorId = parseInt(cfg.mirrorOf);
-                const mirrorMonitor = configs.find(m => m.id === mirrorId);
-                mirrorName = mirrorMonitor ? mirrorMonitor.name : "";
-            }
+            const mirrorName = configs.some(m => m.name === cfg.mirrorOf) ? cfg.mirrorOf : "";
 
             return {
                 output: cfg.name,

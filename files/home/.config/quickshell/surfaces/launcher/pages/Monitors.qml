@@ -59,15 +59,19 @@ BasePage {
         return !!m && m.name === GlobalSettings.mainMonitor;
     }
     function setMainMonitor(name) {
-        if (name && name !== GlobalSettings.mainMonitor)
-            GlobalSettings.mainMonitor = name;
+        const monitor = root.localMonitors.find(m => m.name === name);
+        if (!monitor || monitor.disabled || name === GlobalSettings.mainMonitor)
+            return;
+        GlobalSettings.mainMonitor = name;
     }
     function ensureMainMonitor() {
         if (root.localMonitors.length === 0)
             return;
-        const names = root.localMonitors.map(m => m.name);
-        if (!GlobalSettings.mainMonitor || !names.includes(GlobalSettings.mainMonitor))
-            GlobalSettings.mainMonitor = names[0];
+        const enabled = root.localMonitors.filter(m => !m.disabled);
+        if (enabled.length === 0)
+            return;
+        if (!enabled.some(m => m.name === GlobalSettings.mainMonitor))
+            GlobalSettings.mainMonitor = enabled[0].name;
     }
 
     // Navigation
@@ -254,7 +258,7 @@ BasePage {
                         readonly property var dims: root.monitorDims(modelData)
                         readonly property bool isSelected: root.selectedIndex === index
                         readonly property bool isDisabled: modelData.disabled ?? false
-                        readonly property bool isMirrored: !!modelData.mirrorOf && !modelData.mirrorOf.includes("none")
+                        readonly property bool isMirrored: !!modelData.mirrorOf && modelData.mirrorOf !== "none"
                         readonly property bool isDragged: dragArea.drag.active
                         readonly property bool isMain: root.isMainMonitor(modelData)
 
@@ -296,11 +300,7 @@ BasePage {
                             }
 
                             StyledText {
-                                text: {
-                                    const id = parseInt(monitorRect.modelData.mirrorOf);
-                                    const target = root.localMonitors.find(m => m.id === id);
-                                    return target ? target.name : monitorRect.modelData.mirrorOf;
-                                }
+                                text: monitorRect.modelData.mirrorOf
                                 color: Theme.colors.textPrimary
                                 font.pixelSize: Theme.fontPixelSizes.smaller
                                 font.weight: Font.Medium
@@ -353,7 +353,7 @@ BasePage {
                         StyledIconButton {
                             iconName: "star"
                             iconFilled: monitorRect.isMain
-                            enabled: !monitorRect.isMain
+                            enabled: !monitorRect.isMain && !monitorRect.isDisabled
                             showBackground: false
                             width: 32
                             height: 32
@@ -498,6 +498,7 @@ BasePage {
             required property int monitorIndex
             readonly property var monitor: root.localMonitors[monitorIndex]
             readonly property bool isMain: root.isMainMonitor(monitor)
+            readonly property bool isMirrored: !!monitor && !!monitor.mirrorOf && monitor.mirrorOf !== "none"
 
             model: monitor ? 1 : 0
             clip: true
@@ -549,48 +550,48 @@ BasePage {
                         }
 
                         StyledSwitch {
-                            id: mirrorSwitch
                             Layout.preferredWidth: 54
                             Layout.preferredHeight: 26
-                            checked: {
-                                const v = settingsPage.monitor.mirrorOf;
-                                return !!v && v !== "none" && v !== "";
-                            }
-                            onCheckedChanged: {
-                                if (!checked)
+                            checked: settingsPage.isMirrored
+                            enabled: root.localMonitors.length > 1
+                            onClicked: {
+                                if (settingsPage.isMirrored) {
                                     root.updateMonitor(settingsPage.monitorIndex, {
                                         mirrorOf: "none"
                                     });
+                                } else {
+                                    const target = root.localMonitors.find((m, i) => i !== settingsPage.monitorIndex);
+                                    if (target)
+                                        root.updateMonitor(settingsPage.monitorIndex, {
+                                            mirrorOf: target.name
+                                        });
+                                }
                             }
                         }
                     }
 
                     StyledComboBox {
                         Layout.fillWidth: true
-                        visible: mirrorSwitch.checked
+                        visible: settingsPage.isMirrored
                         showScrollBar: false
                         colorBg: ColorUtils.transparentize(Theme.colors.bgSurface, 0.50)
                         model: mirrorModel.map(m => m.text)
 
-                        property var mirrorModel: [
-                            {
-                                text: "── none ──",
-                                value: "none"
-                            },
-                            ...root.localMonitors.filter((m, i) => i !== settingsPage.monitorIndex).map(m => ({
-                                        text: m.name,
-                                        value: String(m.id)
-                                    }))]
+                        property var mirrorModel: root.localMonitors.filter((m, i) => i !== settingsPage.monitorIndex).map(m => ({
+                                    text: m.name,
+                                    value: m.name
+                                }))
                         currentIndex: {
-                            const cur = settingsPage.monitor.mirrorOf ?? "none";
+                            const cur = settingsPage.monitor.mirrorOf ?? "";
                             const idx = mirrorModel.findIndex(m => m.value === cur);
                             return idx !== -1 ? idx : 0;
                         }
                         onActivated: {
                             const sel = mirrorModel[currentIndex];
-                            root.updateMonitor(settingsPage.monitorIndex, {
-                                mirrorOf: sel.value === "none" ? "none" : sel.value
-                            });
+                            if (sel)
+                                root.updateMonitor(settingsPage.monitorIndex, {
+                                    mirrorOf: sel.value
+                                });
                         }
                         popup.onVisibleChanged: {
                             if (!popup.visible)
