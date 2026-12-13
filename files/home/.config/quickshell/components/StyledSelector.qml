@@ -69,7 +69,7 @@ Item {
         readonly property int gap: root.gap
         readonly property real slotWidth: root.slotWidth
         readonly property real slotHeight: root.slotHeight
-        visible: !!(root.entries && root.entries.length > 0)
+        visible: !!root.entries && root.entries.length > 0
         width: root.orientation === Qt.Horizontal ? slotWidth - gap * 2 : parent.width - gap * 2
         height: root.orientation === Qt.Vertical ? slotHeight - gap * 2 : parent.height - gap * 2
         baseRadius: root.orientation === Qt.Horizontal ? height / 2 : width / 2
