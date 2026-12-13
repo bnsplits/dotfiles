@@ -220,6 +220,14 @@ Singleton {
             return;
         }
 
+        if (def.actionType === "toggle_mpris_player_selector") {
+            if (isPrimary)
+                GlobalStates.showLauncher = false;
+            GlobalSettings.showMprisPlayerSelector = !GlobalSettings.showMprisPlayerSelector;
+            GlobalIpc.popup.showInfo(`Player Selector ${GlobalSettings.showMprisPlayerSelector ? "Enabled" : "Disabled"}`, "", 1500);
+            return;
+        }
+
         if (def.actionType === "toggle_lockscreen_blur") {
             if (isPrimary)
                 GlobalStates.showLauncher = false;

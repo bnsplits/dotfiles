@@ -13,7 +13,7 @@ Singleton {
     readonly property var _excluded: new Set(["objectName", "objectNameChanged", "children", "reloadableId"])
     property var _jsonData: {
         try {
-            var data = JSON.parse(settingsJson.text());
+            let data = JSON.parse(settingsJson.text());
             return (data && typeof data === "object" && !Array.isArray(data)) ? data : {};
         } catch (e) {
             return {};
@@ -43,17 +43,18 @@ Singleton {
     property bool transparentize: _jsonData.transparentize ?? true
     property bool isPowerSaverEnabled: _jsonData.isPowerSaverEnabled ?? false
     property bool forcePowerSaver: _jsonData.forcePowerSaver ?? false
+    property bool showMprisPlayerSelector: _jsonData.showMprisPlayerSelector ?? true
     property string mainMonitor: _jsonData.mainMonitor || Quickshell.screens[0].name
     property var wallpaperProviderKeys: _jsonData.wallpaperProviderKeys || (_jsonData.wallhavenApiKey ? { "wallhaven": _jsonData.wallhavenApiKey } : ({}))
     property var launcherOverrides: _jsonData.launcherOverrides || []
 
     Component.onCompleted: {
-        for (var prop in root) {
+        for (let prop in root) {
             if (typeof root[prop] === "function")
                 continue;
             if (prop[0] === "_")
                 continue;
-            var signalName = prop + "Changed";
+            let signalName = prop + "Changed";
             if (root[signalName] !== undefined) {
                 root[signalName].connect(() => saveTimer.restart());
             }
@@ -78,7 +79,7 @@ Singleton {
 
     function collectData() {
         var data = {};
-        for (var prop in root) {
+        for (let prop in root) {
             if (typeof root[prop] === "function")
                 continue;
             if (prop[0] === "_")

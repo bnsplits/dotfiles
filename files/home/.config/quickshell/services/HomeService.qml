@@ -162,6 +162,8 @@ Singleton {
             return GlobalSettings.enableRounding ? "Disable Rounded Corners" : "Enable Rounded Corners";
         case "toggle_compact_bar":
             return GlobalSettings.forceCompactBar ? "Disable Compact Bar" : "Enable Compact Bar";
+        case "toggle_mpris_player_selector":
+            return GlobalSettings.showMprisPlayerSelector ? "Hide MPRIS Player Selector" : "Show MPRIS Player Selector";
         default:
             return def.name;
         }

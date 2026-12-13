@@ -15,10 +15,13 @@ import "../../../lib/AppUtils.js" as AppUtils
 BarModule {
     id: root
     name: "mprisPlayers"
+    readonly property bool showPlayerSelector: GlobalSettings.showMprisPlayerSelector && MprisService.players.length > 1
+    readonly property int selectorRowHeight: 44
+    readonly property int contentSpacing: 8
 
     baseWidth: Theme.sizes.barModuleBaseHeight + 28
     expandedWidth: 520
-    expandedHeight: MprisService.players.length > 1 ? 274 : 220
+    expandedHeight: 220 + (root.showPlayerSelector ? root.selectorRowHeight + root.contentSpacing : 0)
     enableClickToExpand: !isExpanded
     onRightButtonClicked: MprisService.players[MprisService.bestPlayerIndex].togglePlaying()
 
@@ -111,27 +114,18 @@ BarModule {
             id: mainColumn
             anchors.fill: parent
             anchors.margins: 8
-            spacing: 8
+            spacing: root.contentSpacing
             clip: true
 
             StyledSelector {
                 id: playerSelector
                 Layout.fillWidth: true
-                Layout.preferredHeight: opacity * 44
+                Layout.preferredHeight: root.selectorRowHeight
                 Layout.alignment: Qt.AlignTop
                 entries: MprisService.players
                 displayText: entry => entry ? entry.identity : ""
-                currentIndex: expandedContentItem.focusedPlayerIndex
                 onClicked: expandedContentItem.focusedPlayerIndex = currentIndex
-                opacity: MprisService.players.length > 1 ? 1 : 0
-                visible: playerSelector.opacity > 0
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: Theme.animations.duration.normal
-                        easing.type: Theme.animations.easing.outCirc
-                    }
-                }
+                visible: root.showPlayerSelector
 
                 Binding {
                     target: playerSelector
@@ -160,9 +154,9 @@ BarModule {
 
                     Repeater {
                         model: ScriptModel {
-                          values: MprisService.players.length > 0 ? MprisService.players : expandedContentItem.playerPlaceholder
-                          objectProp: "identity"
-                          comparisonMode: ObjectComparison.Identity
+                            values: MprisService.players.length > 0 ? MprisService.players : expandedContentItem.playerPlaceholder
+                            objectProp: "identity"
+                            comparisonMode: ObjectComparison.Identity
                         }
 
                         StyledRectangle {
@@ -189,13 +183,19 @@ BarModule {
 
                             MouseArea {
                                 visible: !currentPlayer.isPlaceholder
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Quickshell.execDetached(["hyprctl", "eval", `require("hyprland.lua.utils.windows"):focus("${expandedContentItem.focusedPlayer.desktopEntry}")`]);
-                                    GlobalStates.expandedBarModule = "";
-                                    if (currentPlayer.player.canRaise)
-                                        currentPlayer.player.raise();
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.LeftButton) {
+                                        Quickshell.execDetached(["hyprctl", "eval", `require("hyprland.lua.utils.windows"):focus("${expandedContentItem.focusedPlayer.desktopEntry}")`]);
+                                        GlobalStates.expandedBarModule = "";
+                                        if (currentPlayer.player.canRaise)
+                                            currentPlayer.player.raise();
+                                    } else if (mouse.button === Qt.RightButton) {
+                                        GlobalSettings.showMprisPlayerSelector = !GlobalSettings.showMprisPlayerSelector;
+                                        GlobalIpc.popup.showInfo(`Player Selector ${GlobalSettings.showMprisPlayerSelector ? "Enabled" : "Disabled"}`, "", 1500);
+                                    }
                                 }
                             }
 
@@ -375,10 +375,10 @@ BarModule {
                                                 Layout.fillWidth: true
                                             }
                                             MaterialSymbol {
-                                              visible: currentPlayer.player.length >= 460800 // 128 hours
-                                              iconName: "all_inclusive"
-                                              weight: 200
-                                              opacity: 0.40
+                                                visible: currentPlayer.player.length >= 460800 // 128 hours
+                                                iconName: "all_inclusive"
+                                                weight: 200
+                                                opacity: 0.40
                                             }
                                             StyledText {
                                                 text: StringUtils.formatPlayerTime(currentPlayer.player.length)

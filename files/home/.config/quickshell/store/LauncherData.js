@@ -50,6 +50,7 @@ const commands = [
 
     // --- Visual toggles: bar ---
     { id: "command.14", name: "Toggle Compact Bar", desc: "Always use the compact bar", icon: "toolbar", iconType: "material", actionType: "toggle_compact_bar" },
+    { id: "command.29", name: "Toggle MPRIS Player Selector", desc: "Show or hide the player selector in the media module", icon: "music_note", iconType: "material", actionType: "toggle_mpris_player_selector" },
 
     // --- System: updates & backup ---
     { id: "command.16", name: "Update", desc: "Check and perform system updates", icon: "update", iconType: "material", actionType: "system_update", isUpdateCheck: true},
