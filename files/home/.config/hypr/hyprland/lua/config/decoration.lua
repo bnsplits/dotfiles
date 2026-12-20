@@ -20,7 +20,7 @@ hl.config({
 			enabled = decoration_json.shadow.enabled and not powersaver_json.enabled,
 			range = 50,
 			render_power = 4,
-			color = "0x48000000",
+			color = "0x36000000",
 		},
 
 		blur = {
