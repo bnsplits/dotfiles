@@ -43,7 +43,6 @@ Scope {
             cropProcess.command = ["sh", "-c", `magick '${tempImagePath}' -crop ${cropW}x${cropH}+${cropX}+${cropY} +repage '${finalPath}'`];
         } else if (captureMode === "ask google") {
             cropProcess.command = ["sh", "-c", `notify-send -a Screenshot -i google-lens 'Screenshot taken' 'Opening Google Lens...' && magick '${tempImagePath}' -crop ${cropW}x${cropH}+${cropX}+${cropY} +repage /tmp/bnsplit/screenshots/lens && ${Paths.lensScript} /tmp/bnsplit/screenshots/lens`];
-            // cropProcess.command = ["sh", "-c", `notify-send -a Screenshot -i google-lens 'Screenshot taken' 'Opening Google Lens...' && magick '${tempImagePath}' -crop ${cropW}x${cropH}+${cropX}+${cropY} +repage /tmp/bnsplit/screenshots/lens && xdg-open "https://lens.google.com/uploadbyurl?url=$(curl -sF 'files[]=@/tmp/bnsplit/screenshots/lens' 'https://uguu.se/upload' | jq -r '.files[0].url')"`];
         } else if (captureMode === "ocr") {
             cropProcess.command = ["sh", "-c", `notify-send -a Screenshot -i text-x-generic 'Screenshot taken' 'Text extracted and copied to clipboard' && magick '${tempImagePath}' -crop ${cropW}x${cropH}+${cropX}+${cropY} +repage /tmp/bnsplit/screenshots/ocr && tesseract /tmp/bnsplit/screenshots/ocr stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr $'\\n' '+' | sed 's/+$//') | wl-copy`];
         } else {
