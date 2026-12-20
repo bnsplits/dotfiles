@@ -43,6 +43,12 @@ Singleton {
 
     property var connectivity: Networking.connectivity // NetworkConnectivity as type doesn't work (23/04/2026 - Thusday)
 
+    readonly property bool connectivityRestricted: (wifiConnected || ethernetConnected) && (
+        connectivity === NetworkConnectivity.Limited
+        || connectivity === NetworkConnectivity.Portal
+        || connectivity === NetworkConnectivity.None
+    )
+
     property real downloadSpeed: 0
     property real uploadSpeed: 0
     property real prevRxBytes: 0
@@ -51,9 +57,48 @@ Singleton {
     property var downloadSpeedHistory: new Array(speedHistorySize).fill(0)
     property var uploadSpeedHistory: new Array(speedHistorySize).fill(0)
 
+    function ensureConnectivityChecks() {
+        if (Networking.canCheckConnectivity && !Networking.connectivityCheckEnabled)
+            Networking.connectivityCheckEnabled = true;
+    }
+
+    function refreshConnectivity() {
+        ensureConnectivityChecks();
+        if (wifiConnected || ethernetConnected)
+            Networking.checkConnectivity();
+    }
+
+    Component.onCompleted: ensureConnectivityChecks()
+
+    Connections {
+        target: Networking
+
+        function onCanCheckConnectivityChanged() {
+            root.ensureConnectivityChecks();
+            if (Networking.canCheckConnectivity)
+                root.refreshConnectivity();
+        }
+
+        function onConnectivityCheckEnabledChanged() {
+            if (Networking.canCheckConnectivity && !Networking.connectivityCheckEnabled)
+                Networking.connectivityCheckEnabled = true;
+        }
+    }
+
     InfiniteTimer {
-        interval: 300000
-        onTriggered: Networking.checkConnectivity()
+        interval: 30000
+        running: wifiConnected || ethernetConnected
+        onTriggered: root.refreshConnectivity()
+    }
+
+    Timer {
+        id: connectRefreshTimer
+        interval: 3000
+        repeat: false
+        onTriggered: {
+            if (root.wifiConnected || root.ethernetConnected)
+                root.refreshConnectivity();
+        }
     }
 
     Process {
@@ -84,8 +129,30 @@ Singleton {
         return root.ipByInterface[network?.device?.name ?? ""] ?? "";
     }
 
-    onActiveInterfaceNameChanged: refreshLocalIp()
-    onNetworkNameChanged: refreshLocalIp()
+    onActiveInterfaceNameChanged: {
+        refreshLocalIp();
+        refreshConnectivity();
+    }
+
+    onNetworkNameChanged: {
+        refreshLocalIp();
+        if (networkName !== "") {
+            connectRefreshTimer.restart();
+            refreshConnectivity();
+        }
+    }
+
+    onWifiConnectedChanged: {
+        if (wifiConnected)
+            connectRefreshTimer.restart();
+        refreshConnectivity();
+    }
+
+    onEthernetConnectedChanged: {
+        if (ethernetConnected)
+            connectRefreshTimer.restart();
+        refreshConnectivity();
+    }
 
     InfiniteTimer {
         interval: 30000
@@ -93,7 +160,7 @@ Singleton {
     }
 
     property string materialSymbol: {
-        if (ethernetConnected && connectivity !== NetworkConnectivity.Full)
+        if (connectivityRestricted && ethernetConnected)
             return "settings_ethernet";
         if (ethernetConnected)
             return "lan";
@@ -103,7 +170,7 @@ Singleton {
             return "wifi_find";
         if (!wifiConnected)
             return "signal_wifi_statusbar_not_connected";
-        if (connectivity !== NetworkConnectivity.Full)
+        if (connectivityRestricted)
             return "signal_wifi_bad";
         if (networkStrength >= 75)
             return "signal_wifi_4_bar";
@@ -117,7 +184,7 @@ Singleton {
     }
 
     property string symbolicIcon: {
-        if (ethernetConnected && connectivity !== NetworkConnectivity.Full)
+        if (connectivityRestricted && ethernetConnected)
             return "network-wired-no-route-symbolic";
         if (ethernetConnected)
             return "network-wired-symbolic";
@@ -127,7 +194,7 @@ Singleton {
             return "network-wireless-acquiring-symbolic";
         if (!wifiConnected)
             return "network-wireless-offline-symbolic";
-        if (connectivity !== NetworkConnectivity.Full)
+        if (connectivityRestricted)
             return "network-wireless-no-route-symbolic";
 
         if (networkStrength >= 75)
