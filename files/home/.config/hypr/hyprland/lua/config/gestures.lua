@@ -45,4 +45,4 @@ hl.gesture({
 	-- workspace_name = "magic",
 })
 
-hl.gesture({ fingers = 2, direction = "pinch", action = "cursor_zoom", zoom_level = 1, mode = "live" })
+hl.gesture({ mods = "SUPER", fingers = 2, direction = "pinch", action = "cursor_zoom", zoom_level = 1, mode = "live" })
