@@ -2,58 +2,45 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
 import "../lib/FileUtils.js" as FileUtils
 
-Singleton {
+WallpaperProvider {
     id: root
 
-    readonly property string providerId: "bing"
+    providerId: "bing"
+
     readonly property string displayName: "Bing"
     readonly property bool requiresApiKey: false
 
-    property string query: ""
-    readonly property bool isLoading: fetchProcess.running || historyProcess.running
-    readonly property bool isApplying: downloadSetProcess.running || downloadSaveProcess.running
-    readonly property bool isSaving: downloadSaveProcess.running
-    readonly property bool thumbBusy: thumbProcess.running
-    readonly property int maxAutoRetries: 2
-    property int failedCount: 0
+    readonly property bool isLoading: (historyProcess.running && !_historyLoaded) || (fetchProcess.running && (_manualSync || root.itemCount === 0))
 
-    ListModel {
-        id: wallpaperModel
-    }
-
-    property alias items: wallpaperModel
-    readonly property int itemCount: wallpaperModel.count
+    readonly property real fullDayMs: 24 * 60 * 60 * 1000
+    readonly property real syncGraceMs: 60 * 1000
+    readonly property real fastRetryMs: 5 * 60 * 1000
+    readonly property real fastRetryWindowMs: 2 * 60 * 60 * 1000
+    readonly property real slowRetryMs: 60 * 60 * 1000
 
     property var _allItems: []
-    property var _retryQueue: []
-    property var _cached: ({})
     property bool _historyLoaded: false
-    property bool _pendingFetch: false
-    property string _activeDownloadId: ""
-    property string _activeSaveId: ""
-    property int _setPopupUid: -1
-    property int _savePopupUid: -1
-    property string _setDest: ""
-    property string _saveDest: ""
-
+    property bool _localLoadDone: false
+    property bool _pendingSync: false
+    property bool _manualSync: false
+    property bool _syncMetaReceived: false
+    property string _syncBeforeDate: ""
+    property string _lastSyncError: ""
+    property int _syncFailures: 0
+    property real _nextSyncAt: 0
+    property real _rolloverDeadline: 0
     property string _lastAppliedDate: ""
-    property bool _dailyPendingForce: false
-    property string _dailyStatus: ""
-    property string _dailyDate: ""
-    property string _dailyPath: ""
+    property real _dailyRetryAt: 0
 
     // Provider contract
     function activate() {
-        root.loadCached();
-    }
-
-    function deactivate() {
+        if (!root._historyLoaded && !historyProcess.running)
+            root.loadLocal();
     }
 
     function setQuery(q) {
@@ -65,18 +52,8 @@ Singleton {
         return false;
     }
 
-    function retryItem(id) {
-        retryThumb(id);
-    }
-
-    function primaryAction(wp) {
-        if (wp && !wp.isPlaceholder && wp.state === "ready")
-            downloadAndSet(wp);
-    }
-
-    function secondaryAction(wp) {
-        if (wp && !wp.isPlaceholder && wp.state === "ready")
-            downloadAndSave(wp);
+    function fetch() {
+        root.requestSync(true);
     }
 
     // History and filtering
@@ -90,6 +67,7 @@ Singleton {
             credit: raw.credit || "",
             image: raw.image || "",
             thumbUrl: raw.thumb_url || "",
+            fullstartdate: raw.fullstartdate || "",
             thumb: thumb,
             state: thumb !== "" ? "ready" : "loading",
             thumbAttempts: 0
@@ -136,53 +114,40 @@ Singleton {
     function rowsEqual(a, b) {
         if (!a || !b)
             return false;
-        return a.id === b.id
-            && a.date === b.date
-            && a.title === b.title
-            && a.headline === b.headline
-            && a.credit === b.credit
-            && a.image === b.image
-            && a.path === b.path
-            && a.url === b.url
-            && a.thumb === b.thumb
-            && a.thumbUrl === b.thumbUrl
-            && a.badge === b.badge
-            && a.state === b.state
-            && a.thumbAttempts === b.thumbAttempts
-            && a.isPlaceholder === b.isPlaceholder;
+        return a.id === b.id && a.date === b.date && a.title === b.title && a.headline === b.headline && a.credit === b.credit && a.image === b.image && a.path === b.path && a.url === b.url && a.thumb === b.thumb && a.thumbUrl === b.thumbUrl && a.badge === b.badge && a.state === b.state && a.thumbAttempts === b.thumbAttempts && a.isPlaceholder === b.isPlaceholder;
     }
 
     function reconcileModel(entries) {
         let index = 0;
         while (index < entries.length) {
             const next = root.itemForModel(entries[index]);
-            const current = index < wallpaperModel.count ? wallpaperModel.get(index) : null;
+            const current = index < root.itemCount ? root.items.get(index) : null;
             if (current && current.id === next.id) {
                 if (!root.rowsEqual(current, next))
-                    wallpaperModel.set(index, next);
+                    root.items.set(index, next);
                 index++;
                 continue;
             }
 
             let found = -1;
-            for (let j = index + 1; j < wallpaperModel.count; j++) {
-                if (wallpaperModel.get(j).id === next.id) {
+            for (let j = index + 1; j < root.itemCount; j++) {
+                if (root.items.get(j).id === next.id) {
                     found = j;
                     break;
                 }
             }
 
             if (found !== -1) {
-                wallpaperModel.move(found, index, 1);
-                if (!root.rowsEqual(wallpaperModel.get(index), next))
-                    wallpaperModel.set(index, next);
+                root.items.move(found, index, 1);
+                if (!root.rowsEqual(root.items.get(index), next))
+                    root.items.set(index, next);
             } else {
-                wallpaperModel.insert(index, next);
+                root.items.insert(index, next);
             }
             index++;
         }
-        while (wallpaperModel.count > entries.length)
-            wallpaperModel.remove(wallpaperModel.count - 1);
+        while (root.itemCount > entries.length)
+            root.items.remove(root.itemCount - 1);
     }
 
     function applyFilter() {
@@ -190,312 +155,208 @@ Singleton {
         root.updateFailedCount();
     }
 
-    function handleMeta(jsonText) {
-        let data;
+    function latestEntry() {
+        let latest = null;
+        for (const entry of root._allItems) {
+            if (!latest || (entry.date || "") > (latest.date || ""))
+                latest = entry;
+        }
+        return latest;
+    }
+
+    function parseFullStart(value) {
+        const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(value || "");
+        if (!match)
+            return 0;
+        return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]));
+    }
+
+    function handleMeta(jsonText, fromSync) {
+        let data = null;
         try {
             data = JSON.parse(jsonText);
         } catch (e) {
-            console.warn("[Bing] invalid metadata payload");
-            return;
+            data = null;
         }
-        if (data && data.error)
-            console.warn("[Bing] sync:", data.error);
         if (!data || !Array.isArray(data.items)) {
-            if (!data || !data.error) {
-                root._allItems = [];
-                root.applyFilter();
-            }
+            if (fromSync)
+                root.handleSyncMeta({
+                    error: (data && data.error) || "invalid response"
+                });
             return;
         }
+
         root._historyLoaded = true;
-        root._cached = {};
+        const previous = {};
+        for (const entry of root._allItems)
+            previous[entry.id] = entry;
+
+        const mapped = [];
         for (const raw of data.items) {
-            const rawId = raw.id || raw.date || "";
-            if (rawId !== "")
-                root._cached[rawId] = raw.downloaded ? raw.local_download : "";
+            const entry = root.entryFromMeta(raw);
+            if (entry.id === "")
+                continue;
+            const old = previous[entry.id];
+            if (old) {
+                entry.thumbAttempts = old.thumbAttempts || 0;
+                if (entry.state === "loading" && old.state === "failed")
+                    entry.state = "failed";
+            }
+            mapped.push(entry);
         }
-        root._allItems = data.items.map(entry => root.entryFromMeta(entry)).filter(entry => entry.id !== "");
+        mapped.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        root._allItems = mapped;
         root.applyFilter();
+
+        if (fromSync)
+            root.handleSyncMeta(data);
     }
 
-    function indexOfId(id) {
-        for (let i = 0; i < wallpaperModel.count; i++) {
-            if (wallpaperModel.get(i).id === id)
-                return i;
-        }
-        return -1;
-    }
-
-    function refreshModelRow(id) {
-        const index = root.indexOfId(id);
-        if (index === -1)
-            return;
-        const entry = root._allItems.find(item => item.id === id);
-        if (!entry)
-            return;
-        const next = root.itemForModel(entry);
-        if (!root.rowsEqual(wallpaperModel.get(index), next))
-            wallpaperModel.set(index, next);
-    }
-
-    function updateFailedCount() {
-        let count = 0;
-        for (let i = 0; i < root._allItems.length; i++) {
-            if (root._allItems[i].state === "failed")
-                count++;
-        }
-        root.failedCount = count;
-    }
-
-    function handleThumb(id, ok, path) {
-        const entry = root._allItems.find(item => item.id === id);
-        if (!entry)
-            return;
-        if (ok) {
-            entry.thumb = path;
-            entry.state = "ready";
-        } else {
-            entry.thumb = "";
-            entry.state = "failed";
-        }
-        root.refreshModelRow(id);
-        root.updateFailedCount();
-    }
-
-    function handleLine(line) {
+    function handleLine(line, fromSync) {
         if (line.startsWith("META "))
-            root.handleMeta(line.substring(5));
-        else if (line.startsWith("THUMB ")) {
-            const parts = line.split(" ");
-            root.handleThumb(parts[1], parts[2] === "ok", parts.slice(3).join(" "));
-        }
+            root.handleMeta(line.substring(5), fromSync);
+        else if (line.startsWith("THUMB "))
+            root.handleThumbLine(line);
     }
 
-    function loadCached() {
+    function loadLocal() {
         if (root._historyLoaded || historyProcess.running)
             return;
         historyProcess.exec([Paths.wallpaperFetcherScript, "bing", "history"]);
     }
 
-    function fetch() {
+    // Background sync and rollover scheduling
+    function requestSync(manual) {
+        if (manual)
+            root._manualSync = true;
         if (fetchProcess.running)
             return;
-        if (historyProcess.running) {
-            root._pendingFetch = true;
+        if (!root._localLoadDone || historyProcess.running) {
+            root._pendingSync = true;
             return;
         }
+        root._pendingSync = false;
+        root._syncMetaReceived = false;
+        const latest = root.latestEntry();
+        root._syncBeforeDate = latest ? (latest.date || "") : "";
         fetchProcess.exec([Paths.wallpaperFetcherScript, "bing", "fetch"]);
     }
 
-    function queueThumbRetry(id, url) {
-        for (let i = 0; i < root._retryQueue.length; i++) {
-            if (root._retryQueue[i].id === id)
-                return;
-        }
-        root._retryQueue.push({
-            id: id,
-            url: url
-        });
-    }
-
-    function isRetryQueued(id) {
-        for (let i = 0; i < root._retryQueue.length; i++) {
-            if (root._retryQueue[i].id === id)
-                return true;
-        }
-        return false;
-    }
-
-    function retryThumb(id) {
-        const entry = root._allItems.find(item => item.id === id);
-        if (!entry) {
-            console.warn("[Bing] retryThumb: id not in model:", id);
+    function initializeSchedule() {
+        root._rolloverDeadline = 0;
+        const latest = root.latestEntry();
+        if (!latest) {
+            root._nextSyncAt = Date.now();
             return;
         }
-        if (entry.state === "ready") {
-            console.warn("[Bing] retryThumb: already ready:", id);
+        const startMs = root.parseFullStart(latest.fullstartdate);
+        if (startMs <= 0) {
+            root._nextSyncAt = Date.now();
             return;
         }
-        if (!entry.thumbUrl) {
-            console.warn("[Bing] retryThumb: no thumb URL, refetching:", id);
-            root.fetch();
-            return;
-        }
-        entry.thumbAttempts = (entry.thumbAttempts || 0) + 1;
-        entry.state = "loading";
-        root.refreshModelRow(id);
-        root.updateFailedCount();
-        root.queueThumbRetry(id, entry.thumbUrl);
-        root.flushRetryQueue();
-    }
 
-    function retryAllFailed() {
-        for (let i = 0; i < root._allItems.length; i++) {
-            const entry = root._allItems[i];
-            if (entry.state !== "failed" || !entry.thumbUrl)
-                continue;
-            entry.state = "loading";
-            root.refreshModelRow(entry.id);
-            root.queueThumbRetry(entry.id, entry.thumbUrl);
-        }
-        root.updateFailedCount();
-        root.flushRetryQueue();
-    }
-
-    function requestAutoRetry(id) {
-        const entry = root._allItems.find(item => item.id === id);
-        if (!entry || entry.state !== "failed" || !entry.thumbUrl)
-            return;
-        if ((entry.thumbAttempts || 0) >= root.maxAutoRetries)
-            return;
-        root.retryThumb(id);
-    }
-
-    function sweepLoadingEntries() {
-        let dirty = false;
-        for (let i = 0; i < root._allItems.length; i++) {
-            const entry = root._allItems[i];
-            if (entry.state === "loading" && !root.isRetryQueued(entry.id)) {
-                entry.state = "failed";
-                root.refreshModelRow(entry.id);
-                dirty = true;
+        let missingThumb = false;
+        for (const entry of root._allItems) {
+            if (entry.state !== "ready" && entry.thumbUrl) {
+                missingThumb = true;
+                break;
             }
         }
-        if (dirty)
-            root.updateFailedCount();
+        const expected = startMs + root.fullDayMs + root.syncGraceMs;
+        if (missingThumb || Date.now() >= expected)
+            root._nextSyncAt = Date.now();
+        else
+            root._nextSyncAt = expected;
     }
 
-    function flushRetryQueue() {
-        if (root._retryQueue.length === 0 || thumbProcess.running)
+    function afterLocalLoad() {
+        root._localLoadDone = true;
+        root.initializeSchedule();
+        if (root._pendingSync) {
+            root._pendingSync = false;
+            root.requestSync(root._manualSync);
             return;
-        const batch = root._retryQueue.splice(0, root._retryQueue.length);
-        thumbProcess.exec([Paths.wallpaperFetcherScript, "bing", "thumbs", "--items", JSON.stringify(batch)]);
+        }
+        if (root._nextSyncAt <= Date.now()) {
+            root.requestSync(false);
+            return;
+        }
+        root.checkDailyApply();
     }
 
-    // Set / Save
-    function downloadAndSet(wp) {
-        if (downloadSetProcess.running || downloadSaveProcess.running) {
-            GlobalIpc.popup.showInfo("Still applying the previous wallpaper...", "", 3000);
-            return false;
-        }
-        if (!wp || wp.id === root._activeDownloadId)
-            return false;
-        const cached = root._cached[wp.id];
-        if (cached) {
-            GlobalIpc.popup?.completeProgress(-1, true, "Wallpaper Applied", "", 5000);
-            Quickshell.execDetached(["sh", "-c", `$BN_SCRIPTS/select-wallpaper --path ${cached}`]);
-            DesktopService.selectWallpaper(cached);
-            return true;
-        }
-        root._activeDownloadId = wp.id;
-        root._setDest = "";
-        root._setPopupUid = GlobalIpc.popup?.showProgress("Applying Wallpaper", wp.title ?? "") ?? -1;
-        downloadSetProcess.exec([Paths.wallpaperFetcherScript, "bing", "download", "--url", wp.path, "--id", wp.id]);
-        return true;
+    function scheduleSyncFailure() {
+        const delays = [60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000, 60 * 60 * 1000];
+        const index = Math.min(root._syncFailures, delays.length - 1);
+        root._syncFailures++;
+        root._nextSyncAt = Date.now() + delays[index];
     }
 
-    function downloadAndSave(wp) {
-        if (downloadSetProcess.running || downloadSaveProcess.running) {
-            GlobalIpc.popup.showInfo("Still saving the previous wallpaper...", "", 3000);
-            return false;
+    function scheduleFromLatest(latest) {
+        const now = Date.now();
+        const startMs = root.parseFullStart(latest ? latest.fullstartdate : "");
+        if (startMs <= 0) {
+            root._nextSyncAt = now + root.slowRetryMs;
+            return;
         }
-        if (!wp || wp.id === root._activeSaveId)
-            return false;
-        root._activeSaveId = wp.id;
-        root._saveDest = "";
-        root._savePopupUid = GlobalIpc.popup?.showProgress("Saving Wallpaper", wp.title ?? "") ?? -1;
-        downloadSaveProcess.exec([Paths.wallpaperFetcherScript, "bing", "download", "--url", wp.path, "--id", wp.id, "--save"]);
-        return true;
+        const expected = startMs + root.fullDayMs + root.syncGraceMs;
+        if (expected > now) {
+            root._nextSyncAt = expected;
+            root._rolloverDeadline = 0;
+            return;
+        }
+
+        if (root._rolloverDeadline <= 0 || root._rolloverDeadline < expected)
+            root._rolloverDeadline = expected + root.fastRetryWindowMs;
+        if (now < root._rolloverDeadline)
+            root._nextSyncAt = now + root.fastRetryMs;
+        else
+            root._nextSyncAt = now + root.slowRetryMs;
     }
 
-    function handleDownloadSetLine(line) {
-        if (line.startsWith("PROGRESS ")) {
-            const v = parseFloat(line.substring(9));
-            if (!isNaN(v) && root._setPopupUid !== -1)
-                GlobalIpc.popup?.setProgress(root._setPopupUid, v);
-        } else if (line !== "") {
-            root._setDest = line;
-        }
-    }
+    function handleSyncMeta(data) {
+        root._syncMetaReceived = true;
+        root._lastSyncError = data && data.error ? data.error : "";
+        const latest = root.latestEntry();
+        const latestDate = latest ? (latest.date || "") : "";
+        const advanced = latestDate !== "" && latestDate > root._syncBeforeDate;
 
-    function handleDownloadSaveLine(line) {
-        if (line.startsWith("PROGRESS ")) {
-            const v = parseFloat(line.substring(9));
-            if (!isNaN(v) && root._savePopupUid !== -1)
-                GlobalIpc.popup?.setProgress(root._savePopupUid, v);
-        } else if (line !== "") {
-            root._saveDest = line;
-        }
-    }
-
-    function finishDownloadSet() {
-        const dest = root._setDest;
-        const uid = root._setPopupUid;
-        const id = root._activeDownloadId;
-        root._setDest = "";
-        root._setPopupUid = -1;
-        root._activeDownloadId = "";
-        if (dest) {
-            root._cached[id] = dest;
-            GlobalIpc.popup?.completeProgress(uid, true, "Wallpaper Applied", "", 5000);
-            Quickshell.execDetached(["sh", "-c", `$BN_SCRIPTS/select-wallpaper --path ${dest}`]);
-            DesktopService.selectWallpaper(dest);
+        if (latest && (advanced || !root._lastSyncError)) {
+            root._syncFailures = 0;
+            root.scheduleFromLatest(latest);
         } else {
-            GlobalIpc.popup?.completeProgress(uid, false, "Apply Failed", "", 5000);
+            root.scheduleSyncFailure();
         }
+        root.checkDailyApply();
     }
 
-    function finishDownloadSave() {
-        const dest = root._saveDest;
-        const uid = root._savePopupUid;
-        root._saveDest = "";
-        root._savePopupUid = -1;
-        root._activeSaveId = "";
-        if (dest) {
-            GlobalIpc.popup?.completeProgress(uid, true, "Wallpaper Saved", "", 5000);
-            Quickshell.execDetached(["sh", "-c", "$BN_SCRIPTS/wallwatch --refresh"]);
-        } else {
-            GlobalIpc.popup?.completeProgress(uid, false, "Download Failed", "", 5000);
+    function sweepAllLoading() {
+        let changed = false;
+        for (const entry of root._allItems) {
+            if (entry.state !== "loading")
+                continue;
+            if (root.isRetryQueued(entry.id))
+                continue;
+            entry.state = "failed";
+            changed = true;
         }
+        if (changed)
+            root.applyFilter();
+    }
+
+    function tick() {
+        if (!root._localLoadDone)
+            return;
+        if (root._nextSyncAt > 0 && Date.now() >= root._nextSyncAt && !fetchProcess.running) {
+            root.requestSync(false);
+            return;
+        }
+        if (fetchProcess.running || root.downloadBusy)
+            return;
+        if (GlobalSettings.bingDailyEnabled)
+            root.checkDailyApply();
     }
 
     // Daily auto-apply
-    function localDateString() {
-        const d = new Date();
-        const month = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        return `${d.getFullYear()}-${month}-${day}`;
-    }
-
-    function msUntilNextMidnight() {
-        const now = new Date();
-        const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
-        return Math.max(1000, next.getTime() - now.getTime() + 500);
-    }
-
-    function scheduleMidnight() {
-        if (!GlobalSettings.bingDailyEnabled)
-            return;
-        dailyTimer.stop();
-        dailyTimer.interval = root.msUntilNextMidnight();
-        dailyTimer.start();
-    }
-
-    function scheduleRetry() {
-        if (!GlobalSettings.bingDailyEnabled)
-            return;
-        dailyTimer.stop();
-        dailyTimer.interval = 4 * 60 * 60 * 1000;
-        dailyTimer.start();
-    }
-
-    function armNext(date) {
-        if (date === root.localDateString())
-            root.scheduleMidnight();
-        else
-            root.scheduleRetry();
-    }
-
     function loadState() {
         try {
             const data = JSON.parse(stateFile.text() || "{}");
@@ -510,84 +371,63 @@ Singleton {
         }));
     }
 
-    function handleDailyLine(line) {
-        if (!line.startsWith("DAILY "))
-            return;
-        const parts = line.split(" ");
-        root._dailyStatus = parts[1] || "";
-        root._dailyDate = parts[2] || "";
-        root._dailyPath = parts.slice(3).join(" ");
-    }
-
-    function runDailyCheck(force = false) {
+    function checkDailyApply() {
         if (!GlobalSettings.bingDailyEnabled)
             return;
-        if (dailyProcess.running) {
-            if (force)
-                root._dailyPendingForce = true;
+        if (root.downloadBusy)
             return;
-        }
-        dailyTimer.stop();
-        root._dailyStatus = "";
-        root._dailyDate = "";
-        root._dailyPath = "";
-        root._dailyPendingForce = false;
-        const args = [Paths.wallpaperFetcherScript, "bing", "daily", "--applied", root._lastAppliedDate || ""];
-        if (force)
-            args.push("--force");
-        dailyProcess.exec(args);
-    }
-
-    function finishDaily(exitCode) {
-        const status = root._dailyStatus;
-        const date = root._dailyDate;
-        const path = root._dailyPath;
-        root._dailyStatus = "";
-        root._dailyDate = "";
-        root._dailyPath = "";
-
-        if (!GlobalSettings.bingDailyEnabled) {
-            root._dailyPendingForce = false;
+        if (Date.now() < root._dailyRetryAt)
             return;
-        }
-
-        // Pick up synced archive changes on the next local history load.
-        root._historyLoaded = false;
-
-        if (exitCode === 0 && status === "ok" && date !== "" && path !== "") {
-            Quickshell.execDetached(["sh", "-c", `$BN_SCRIPTS/select-wallpaper --path ${path}`]);
-            DesktopService.selectWallpaper(path);
-            root._lastAppliedDate = date;
-            root.saveState();
-            root.armNext(date);
-        } else if (exitCode === 0 && status === "same" && date !== "") {
-            root.armNext(date);
-        } else {
-            root.scheduleRetry();
-        }
-
-        if (root._dailyPendingForce) {
-            root._dailyPendingForce = false;
-            root.runDailyCheck(true);
-        }
+        const latest = root.latestEntry();
+        if (!latest || !latest.date)
+            return;
+        if (root._lastAppliedDate !== "" && latest.date <= root._lastAppliedDate)
+            return;
+        root.requestDownload({
+            id: latest.id,
+            date: latest.date,
+            title: latest.title,
+            path: latest.image,
+            image: latest.image
+        }, false, true, () => GlobalSettings.bingDailyEnabled);
     }
 
     function handleDailySettingChanged() {
         if (GlobalSettings.bingDailyEnabled) {
-            startupCatchUp.stop();
-            root.runDailyCheck(true);
+            root._dailyRetryAt = 0;
+            root.checkDailyApply();
         } else {
-            dailyTimer.stop();
-            root._dailyPendingForce = false;
-            if (dailyProcess.running)
-                dailyProcess.running = false;
+            root._dailyRetryAt = 0;
+            root.cancelSilentDownload();
         }
     }
 
     Component.onCompleted: {
         root.loadState();
-        if (GlobalSettings.bingDailyEnabled)
-            startupCatchUp.restart();
+        root.loadLocal();
+    }
+
+    onEntryChanged: (id, changes) => {
+        const entry = root._allItems.find(item => item.id === id);
+        if (entry)
+            Object.assign(entry, changes);
+    }
+
+    onWallpaperApplied: (itemId, date, path, silent) => {
+        const latest = root.latestEntry();
+        if (date !== "" && latest && date === latest.date && date > root._lastAppliedDate) {
+            root._lastAppliedDate = date;
+            root.saveState();
+        }
+    }
+
+    onDownloadFinished: (ok, save, itemId, date, silent) => {
+        if (silent) {
+            if (ok)
+                root._dailyRetryAt = 0;
+            else if (GlobalSettings.bingDailyEnabled)
+                root._dailyRetryAt = Date.now() + root.fastRetryMs;
+        }
     }
 
     Connections {
@@ -599,19 +439,11 @@ Singleton {
     }
 
     Timer {
-        id: startupCatchUp
-        interval: 1500
-        repeat: false
-        onTriggered: {
-            if (GlobalSettings.bingDailyEnabled)
-                root.runDailyCheck(false);
-        }
-    }
-
-    Timer {
-        id: dailyTimer
-        repeat: false
-        onTriggered: root.runDailyCheck(false)
+        id: schedulerTimer
+        interval: 30 * 1000
+        repeat: true
+        running: true
+        onTriggered: root.tick()
     }
 
     FileView {
@@ -624,70 +456,29 @@ Singleton {
     Process {
         id: historyProcess
         stdout: SplitParser {
-            onRead: data => root.handleLine(data.trim())
+            onRead: data => root.handleLine(data.trim(), false)
         }
         onRunningChanged: {
-            if (!running) {
-                root.sweepLoadingEntries();
-                if (root._pendingFetch) {
-                    root._pendingFetch = false;
-                    root.fetch();
-                }
-            }
+            if (running)
+                return;
+            root._historyLoaded = true;
+            root.afterLocalLoad();
         }
     }
 
     Process {
         id: fetchProcess
         stdout: SplitParser {
-            onRead: data => root.handleLine(data.trim())
+            onRead: data => root.handleLine(data.trim(), true)
         }
         onRunningChanged: {
-            if (!running)
-                root.sweepLoadingEntries();
+            if (running)
+                return;
+            if (!root._syncMetaReceived)
+                root.scheduleSyncFailure();
+            root._manualSync = false;
+            root.sweepAllLoading();
+            Qt.callLater(root.checkDailyApply);
         }
-    }
-
-    Process {
-        id: thumbProcess
-        stdout: SplitParser {
-            onRead: data => root.handleLine(data.trim())
-        }
-        onRunningChanged: {
-            if (!running) {
-                root.sweepLoadingEntries();
-                root.flushRetryQueue();
-            }
-        }
-    }
-
-    Process {
-        id: downloadSetProcess
-        stdout: SplitParser {
-            onRead: data => root.handleDownloadSetLine(data.trim())
-        }
-        onRunningChanged: {
-            if (!running)
-                root.finishDownloadSet();
-        }
-    }
-
-    Process {
-        id: downloadSaveProcess
-        stdout: SplitParser {
-            onRead: data => root.handleDownloadSaveLine(data.trim())
-        }
-        onRunningChanged: {
-            if (!running)
-                root.finishDownloadSave();
-        }
-    }
-
-    Process {
-        id: dailyProcess
-        stdout: SplitParser {
-            onRead: data => root.handleDailyLine(data.trim())
-        }
-        onExited: (exitCode, exitStatus) => root.finishDaily(exitCode)
     }
 }

@@ -91,7 +91,9 @@ def download_thumb(url, dest_path):
         except OSError:
             pass
 
-    part_path = dest_path.with_suffix(dest_path.suffix + ".part")
+    part_path = dest_path.with_name(
+        f"{dest_path.name}.{os.getpid()}.{threading.get_ident()}.part"
+    )
     for attempt in range(3):
         try:
             r = requests.get(url, timeout=(5, 20))
@@ -205,7 +207,9 @@ def download_wallpaper(url, dest_path):
         except OSError:
             pass
 
-    part_path = dest_path.with_suffix(dest_path.suffix + ".part")
+    part_path = dest_path.with_name(
+        f"{dest_path.name}.{os.getpid()}.{threading.get_ident()}.part"
+    )
     try:
         r = requests.get(url, timeout=30, stream=True)
         r.raise_for_status()
@@ -407,7 +411,13 @@ def unsplash_resolve_thumbs(photos):
         else:
             photo["local_thumb"] = ""
             photo["thumb_url"] = ""
-        full_url = urls.get("raw") or urls.get("full") or urls.get("regular") or urls.get("small") or ""
+        full_url = (
+            urls.get("raw")
+            or urls.get("full")
+            or urls.get("regular")
+            or urls.get("small")
+            or ""
+        )
         cache_path = download_cache_path("unsplash", photo_id, full_url)
         photo["local_download"] = str(cache_path)
         photo["downloaded"] = is_valid_image_file(cache_path)
@@ -620,6 +630,9 @@ def bing_normalize_image(img):
     if len(startdate) != 8 or not startdate.isdigit():
         return None
     date = f"{startdate[:4]}-{startdate[4:6]}-{startdate[6:8]}"
+    fullstartdate = str(img.get("fullstartdate", "")).strip()
+    if len(fullstartdate) != 12 or not fullstartdate.isdigit():
+        fullstartdate = ""
     urlbase = img.get("urlbase") or ""
     image = ""
     if urlbase:
@@ -642,6 +655,7 @@ def bing_normalize_image(img):
         "credit": credit,
         "image": image,
         "thumb_url": bing_thumb_url(image),
+        "fullstartdate": fullstartdate,
     }
 
 
@@ -654,24 +668,33 @@ def bing_load_history():
         return []
     items = []
     for entry in data:
-        if not isinstance(entry, dict) or not entry.get("date") or not entry.get("image"):
+        if (
+            not isinstance(entry, dict)
+            or not entry.get("date")
+            or not entry.get("image")
+        ):
             continue
-        items.append({
-            "id": entry.get("id") or entry["date"],
-            "date": entry["date"],
-            "title": entry.get("title") or entry["date"],
-            "headline": entry.get("headline") or "",
-            "credit": entry.get("credit") or "",
-            "image": entry["image"],
-            "thumb_url": entry.get("thumb_url") or bing_thumb_url(entry["image"]),
-        })
+        items.append(
+            {
+                "id": entry.get("id") or entry["date"],
+                "date": entry["date"],
+                "title": entry.get("title") or entry["date"],
+                "headline": entry.get("headline") or "",
+                "credit": entry.get("credit") or "",
+                "image": entry["image"],
+                "thumb_url": entry.get("thumb_url") or bing_thumb_url(entry["image"]),
+                "fullstartdate": entry.get("fullstartdate") or "",
+            }
+        )
     return items
 
 
 def bing_save_history(items):
     BING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     part_path = BING_HISTORY_FILE.with_suffix(".json.part")
-    part_path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    part_path.write_text(
+        json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     part_path.replace(BING_HISTORY_FILE)
 
 
@@ -708,6 +731,13 @@ def bing_sync_history():
         # Earlier feed pages are fresher; keep their copy on page overlaps.
         if item["date"] not in seen_feed:
             seen_feed.add(item["date"])
+            previous = by_date.get(item["date"])
+            if (
+                previous
+                and not item.get("fullstartdate")
+                and previous.get("fullstartdate")
+            ):
+                item["fullstartdate"] = previous["fullstartdate"]
             by_date[item["date"]] = item
     merged = sorted(by_date.values(), key=lambda item: item["date"], reverse=True)
     if feed_items:
@@ -715,12 +745,14 @@ def bing_sync_history():
     return merged, errors
 
 
-def bing_emit_history(items, errors):
+def bing_emit_history(items, errors, download_missing_thumbs=False):
     public_items = []
     for item in items:
         thumb_path = bing_thumb_path(item["id"])
         public = dict(item)
-        public["local_thumb"] = str(thumb_path) if is_valid_image_file(thumb_path) else ""
+        public["local_thumb"] = (
+            str(thumb_path) if is_valid_image_file(thumb_path) else ""
+        )
         cache_path = download_cache_path("bing", item["id"], item.get("image", ""))
         public["local_download"] = str(cache_path)
         public["downloaded"] = is_valid_image_file(cache_path)
@@ -730,6 +762,9 @@ def bing_emit_history(items, errors):
     if errors:
         payload["error"] = "; ".join(errors)
     emit("META " + json.dumps(payload, ensure_ascii=False))
+
+    if not download_missing_thumbs:
+        return
 
     tasks = []
     for item in items:
@@ -744,12 +779,12 @@ def bing_emit_history(items, errors):
 
 
 def bing_history_command(args):
-    bing_emit_history(bing_load_history(), [])
+    bing_emit_history(bing_load_history(), [], False)
 
 
 def bing_fetch_command(args):
     merged, errors = bing_sync_history()
-    bing_emit_history(merged, errors)
+    bing_emit_history(merged, errors, True)
 
 
 def bing_thumbs_command(args):
@@ -757,33 +792,22 @@ def bing_thumbs_command(args):
         items = json.loads(args.items)
     except Exception:
         return
+    if not isinstance(items, list):
+        return
     tasks = []
     for item in items:
+        if not isinstance(item, dict):
+            continue
         item_id = item.get("id", "")
         thumb_url = item.get("url", "")
-        if item_id and thumb_url:
+        if (
+            isinstance(item_id, str)
+            and item_id
+            and isinstance(thumb_url, str)
+            and thumb_url
+        ):
             tasks.append((thumb_url, bing_thumb_path(item_id), item_id))
     download_thumbs_streaming(tasks)
-
-
-def bing_daily_command(args):
-    merged, errors = bing_sync_history()
-    if not merged:
-        emit("DAILY fail -")
-        sys.exit(1)
-
-    latest = merged[0]
-    date = latest["date"]
-    if not args.force and args.applied and date <= args.applied:
-        emit(f"DAILY same {args.applied}")
-        return
-
-    dest = temp_dir_for("bing") / f"{date}.jpg"
-    if download_wallpaper(latest["image"], dest):
-        emit(f"DAILY ok {date} {dest}")
-    else:
-        emit(f"DAILY fail {date}")
-        sys.exit(1)
 
 
 def bing_add_subparsers(sub):
@@ -804,11 +828,6 @@ def bing_add_subparsers(sub):
     download_parser.set_defaults(
         func=lambda args: generic_download_command("bing", args)
     )
-
-    daily_parser = sub.add_parser("daily")
-    daily_parser.add_argument("--applied", default="")
-    daily_parser.add_argument("--force", action="store_true")
-    daily_parser.set_defaults(func=bing_daily_command)
 
 
 # ---------------------------------------------------------------------------
@@ -832,7 +851,9 @@ def main():
         command_sub = provider_parser.add_subparsers(dest="command")
         add_subparsers(command_sub)
 
-    save_parser = provider_sub.add_parser("save", help="Copy a local image into the wallpaper collection")
+    save_parser = provider_sub.add_parser(
+        "save", help="Copy a local image into the wallpaper collection"
+    )
     save_parser.add_argument("--source", required=True)
     save_parser.add_argument("--hidden", action="store_true")
     save_parser.set_defaults(func=lambda args: save_wallpaper(args.source, args.hidden))
